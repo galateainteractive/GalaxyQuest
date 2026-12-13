@@ -29,7 +29,7 @@ struct RigParams {
     float maxUpLag = 1.75f;                  // radians (100 deg): the up trailing further snaps behind a blink
     float maxCatchUpRate = 2.0f;             // radians per second the up turns at most while catching up
     bool turnWithCamera = false;             // the old way: the yaw follows the game camera, smoothed
-    bool staticWorld = false;                // do not follow Mario or his changing gravity
+    bool staticWorld = true;                 // Galatea default: a fixed room-scale model
     float jumpDeadZone = 350.0f;             // game units Mario rises off the ground before the world follows
     float landingHalfLife = 0.25f;           // seconds: back on Mario after landing
 };

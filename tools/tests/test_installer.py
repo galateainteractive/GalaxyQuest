@@ -20,6 +20,9 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(install.PRODUCT_NAME, 'GalaxyQuest Tabletop MR')
         self.assertEqual(install.APK_NAME, 'GalaxyQuest-Tabletop-MR.apk')
         self.assertEqual(push_data.PACKAGE, 'com.galateainteractive.galaxyquest.tabletopmr')
+        self.assertEqual(install.THEME['background'], '#080c18')
+        self.assertEqual(install.THEME['purple'], '#855ff6')
+        self.assertEqual(install.THEME['orange'], '#f6974f')
 
     def test_folder_picker_accepts_root_and_data_with_spaces(self):
         with tempfile.TemporaryDirectory() as tmp:

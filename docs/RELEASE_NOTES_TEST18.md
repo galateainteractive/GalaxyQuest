@@ -1,4 +1,4 @@
-# GalaxyQuest Tabletop MR 0.1.22 test 17
+# GalaxyQuest Tabletop MR 0.1.23 test 18
 
 This is a pre-release of the Galatea Diorama Mods mixed-reality edition for
 Meta Quest 3 and Quest 3S.
@@ -7,14 +7,19 @@ Meta Quest 3 and Quest 3S.
 
 - Transparent room-scale Super Mario Galaxy diorama with grab, scale, zoom,
   recenter and static-world controls.
+- Static Diorama is now the clean-install default. Mario is placed in front at
+  the widest zoom, and large pipe or zone warps trigger an automatic recenter.
+  The original moving presentation remains available by disabling Static
+  Diorama in the in-game VR menu.
 - Headset-relative movement and spatial game audio.
 - Direct level and mission selection for testing.
 - Optional rendered sky and passthrough room tint; room tint is enabled by
   default and follows each world's palette.
 - Dynamic resolution with a `0.70` default floor and special handling for
   water-heavy scenes.
-- Self-contained Windows installer for a user-owned ISO, RVZ, WBFS or
-  extracted disc folder.
+- Restyled self-contained Windows installer for a user-owned ISO, RVZ, WBFS,
+  NKit ISO or extracted disc folder, matching the Galatea Diorama Mods visual
+  identity.
 
 ## Install
 

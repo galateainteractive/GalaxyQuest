@@ -26,9 +26,11 @@ The pause menu opens the VR settings panel in front of the current headset
 position. Its Tabletop MR additions include:
 
 - **Recenter diorama** puts Mario in front of the player at the widest zoom.
-- **Static diorama** stops automatic world translation and gravity rotation.
-  In this mode two grips can rotate the miniature freely around Mario, and
-  **Align static world** puts Mario upright again.
+- **Static diorama** is enabled by default and stops automatic world
+  translation and gravity rotation. In this mode two grips can rotate the
+  miniature freely around Mario, and **Align static world** puts Mario upright
+  again. Sudden pipe and zone warps recenter automatically; the normal
+  Mario-following presentation remains available by turning this option off.
 - Movement remains headset-relative, including while Mario is underneath a
   planet in static mode.
 - **Spatial game audio** uses the headset as Galaxy's 3D sound listener while

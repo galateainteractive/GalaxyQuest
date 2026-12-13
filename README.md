@@ -104,8 +104,8 @@ story and saves all come from the game's own code and your own game files.
 - A **computer** with about 16 GB free (10 GB if your disc is already
   extracted). The installer runs on **Windows**; macOS and Linux users can
   follow the [manual installation steps](#installing-manually) below.
-- The [**Windows installer**](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.22-tabletop-mr-test17/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe)
-  from the [Tabletop MR test 17 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.22-tabletop-mr-test17).
+- The [**Windows installer**](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe)
+  from the [Tabletop MR test 18 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.23-tabletop-mr-test18).
   It includes the APK, converter, Python, DolphinTool and adb, so no separate
   downloads or terminal commands are needed.
 
@@ -118,10 +118,10 @@ story and saves all come from the game's own code and your own game files.
    [step 1 below](#1-turn-on-developer-mode-on-the-headset) or
    [Meta's setup guide](https://developers.meta.com/horizon/documentation/android-apps/enable-developer-mode).
 2. Download and open
-   [`GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.22-tabletop-mr-test17/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe).
-3. Click **Browse** and select your own Super Mario Galaxy ISO, RVZ or WBFS
-   image. If you have already extracted the disc, select **Use an already
-   extracted folder** and choose that folder or its `DATA` folder.
+   [`GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe).
+3. Click **Choose disc** and select your own Super Mario Galaxy ISO, RVZ or
+   WBFS image. If you have already extracted the disc, select **Use extracted
+   folder** and choose that folder or its `DATA` folder.
 4. Select your headset if several devices are connected, then click
    **Install**. The installer extracts the disc, converts the game files,
    installs the app and copies the files to the headset. Movies are included
@@ -146,11 +146,11 @@ original steps below. You need three free programs on your computer:
 - [Dolphin](https://dolphin-emu.org/), which extracts the disc.
 
 You also need the two downloads of the
-[Tabletop MR test 17 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.22-tabletop-mr-test17):
+[Tabletop MR test 18 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.23-tabletop-mr-test18):
 
-- [`GalaxyQuest-Tabletop-MR.apk`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.22-tabletop-mr-test17/GalaxyQuest-Tabletop-MR.apk),
+- [`GalaxyQuest-Tabletop-MR.apk`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR.apk),
   the app;
-- [`GalaxyQuest-Tabletop-MR-converter.zip`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.22-tabletop-mr-test17/GalaxyQuest-Tabletop-MR-converter.zip),
+- [`GalaxyQuest-Tabletop-MR-converter.zip`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-converter.zip),
   the Python scripts (`.py` files) that convert your game files and copy
   them to the headset.
 

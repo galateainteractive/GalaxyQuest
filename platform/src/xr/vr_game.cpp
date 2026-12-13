@@ -999,11 +999,26 @@ void publishCullView(const vr::FrameInfo& frame, const gpu::CameraInfo& cam) {
     xm::Vec3 fwd = vr::stageDirToWorld(sRig, xm::rotate(q, {0, 0, -1}));
     xm::Vec3 p = vr::stageToWorld(sRig, sRigParams, pos);
     {
+        static bool hadStaticPlayer = false;
+        static xm::Vec3 lastStaticPlayer{0, 0, 0};
         std::lock_guard<std::mutex> playerLock(sTabletopPlayerLock);
         sTabletopPlayerValid = (cam.flags & PORT_GX_CAMERA_PLAYER) != 0;
         if (sTabletopPlayerValid) {
             sTabletopPlayerWorld = {cam.player[0], cam.player[1], cam.player[2]};
             sTabletopPlayerStage = vr::worldToStage(sRig, sRigParams, sTabletopPlayerWorld);
+        }
+        if (sRigParams.staticWorld && sTabletopPlayerValid) {
+            // Pipes and same-scene zone warps can move Mario without creating
+            // a new GameScene. Treat a jump as a new tabletop placement so
+            // the fixed model never leaves him kilometres away in game space.
+            if (hadStaticPlayer && xm::length(sTabletopPlayerWorld - lastStaticPlayer) > sRigParams.snapDistance) {
+                sRecenterDiorama.store(2);
+                port_log("tabletop: static Mario warped; automatic recenter requested");
+            }
+            lastStaticPlayer = sTabletopPlayerWorld;
+            hadStaticPlayer = true;
+        } else {
+            hadStaticPlayer = false;
         }
     }
     std::lock_guard<std::mutex> lock(sCullLock);

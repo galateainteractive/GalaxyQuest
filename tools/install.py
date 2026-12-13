@@ -38,6 +38,19 @@ DISC_EXTENSIONS = {'.iso', '.rvz', '.wbfs', '.gcz', '.wia', '.ciso'}
 PRODUCT_NAME = 'GalaxyQuest Tabletop MR'
 INSTALLER_NAME = PRODUCT_NAME + ' Installer'
 APK_NAME = 'GalaxyQuest-Tabletop-MR.apk'
+THEME = {
+    'background': '#080c18',
+    'card': '#12192b',
+    'border': '#303b58',
+    'text': '#eef1fa',
+    'muted': '#9da9c6',
+    'purple': '#855ff6',
+    'purple_bright': '#ac8bff',
+    'orange': '#f6974f',
+    'green': '#4ccc90',
+    'input': '#1c243a',
+    'log': '#0b101d',
+}
 
 
 class InstallError(Exception):
@@ -342,45 +355,128 @@ class Installer:
         self.busy = False
         self.allow_unknown = allow_unknown
         root.title(INSTALLER_NAME)
-        root.geometry('760x560')
-        root.minsize(650, 510)
+        root.geometry('900x760')
+        root.minsize(820, 700)
+        root.configure(background=THEME['background'])
         root.protocol('WM_DELETE_WINDOW', self.close)
-        panel = ttk.Frame(root, padding=24)
+
+        style = ttk.Style(root)
+        try:
+            style.theme_use('clam')
+        except tk.TclError:
+            pass
+        style.configure('Root.TFrame', background=THEME['background'])
+        style.configure('Card.TFrame', background=THEME['card'], bordercolor=THEME['border'],
+                        darkcolor=THEME['border'], lightcolor=THEME['border'], borderwidth=1, relief='solid')
+        style.configure('Card.TLabel', background=THEME['card'], foreground=THEME['text'], font=('Segoe UI', 9))
+        style.configure('Muted.TLabel', background=THEME['card'], foreground=THEME['muted'], font=('Segoe UI', 9))
+        style.configure('Step.TLabel', background=THEME['card'], foreground=THEME['purple_bright'],
+                        font=('Segoe UI', 10, 'bold'))
+        style.configure('Footer.TLabel', background=THEME['background'], foreground=THEME['muted'], font=('Segoe UI', 9))
+        style.configure('TEntry', fieldbackground=THEME['input'], foreground=THEME['text'],
+                        insertcolor=THEME['text'], bordercolor=THEME['border'], padding=7)
+        style.configure('TCombobox', fieldbackground=THEME['input'], background=THEME['input'],
+                        foreground=THEME['text'], arrowcolor=THEME['text'], bordercolor=THEME['border'], padding=6)
+        style.map('TCombobox', fieldbackground=[('readonly', THEME['input'])],
+                  foreground=[('readonly', THEME['text'])])
+        style.configure('Secondary.TButton', background=THEME['input'], foreground=THEME['text'],
+                        bordercolor=THEME['border'], focusthickness=0, padding=(13, 8), font=('Segoe UI', 9, 'bold'))
+        style.map('Secondary.TButton', background=[('active', THEME['border']), ('disabled', THEME['card'])],
+                  foreground=[('disabled', THEME['muted'])])
+        style.configure('Primary.TButton', background=THEME['purple'], foreground='white',
+                        borderwidth=0, focusthickness=0, padding=(18, 13), font=('Segoe UI', 11, 'bold'))
+        style.map('Primary.TButton', background=[('active', THEME['purple_bright']), ('disabled', THEME['border'])],
+                  foreground=[('disabled', THEME['muted'])])
+        style.configure('Card.TCheckbutton', background=THEME['card'], foreground=THEME['text'],
+                        indicatorcolor=THEME['input'], bordercolor=THEME['border'], font=('Segoe UI', 9))
+        style.map('Card.TCheckbutton', background=[('active', THEME['card'])],
+                  indicatorcolor=[('selected', THEME['purple'])])
+        style.configure('Galatea.Horizontal.TProgressbar', troughcolor='#1d253c', background=THEME['purple'],
+                        bordercolor='#1d253c', lightcolor=THEME['purple'], darkcolor=THEME['orange'], thickness=10)
+
+        self.header = tk.Canvas(root, height=134, highlightthickness=0, borderwidth=0,
+                                background='#181f3f')
+        self.header.pack(fill='x')
+        self.header.bind('<Configure>', self.draw_header)
+
+        panel = ttk.Frame(root, style='Root.TFrame', padding=(28, 24, 28, 12))
         panel.pack(fill='both', expand=True)
         panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(13, weight=1)
-        ttk.Label(panel, text='Galatea Diorama Mods', font=('', 10, 'bold')).grid(row=0, column=0, sticky='w')
-        ttk.Label(panel, text='Install ' + PRODUCT_NAME, font=('', 22, 'bold')).grid(row=1, column=0, sticky='w', pady=(3, 0))
-        ttk.Label(panel, text='Choose your game copy, connect your headset, then click Install.',
-                  wraplength=670).grid(row=2, column=0, columnspan=2, sticky='w', pady=(6, 16))
-        ttk.Label(panel, text='Your Super Mario Galaxy copy (ISO, RVZ or WBFS)').grid(row=3, column=0, sticky='w')
+        panel.rowconfigure(5, weight=1)
+
+        game_card = ttk.Frame(panel, style='Card.TFrame', padding=16)
+        game_card.grid(row=0, column=0, sticky='ew')
+        game_card.columnconfigure(0, weight=1)
+        ttk.Label(game_card, text='01   YOUR SUPER MARIO GALAXY COPY', style='Step.TLabel').grid(
+            row=0, column=0, columnspan=2, sticky='w', pady=(0, 11))
         self.folder = tk.StringVar()
-        self.folder_entry = ttk.Entry(panel, textvariable=self.folder)
-        self.folder_entry.grid(row=4, column=0, sticky='ew', pady=(4, 12))
-        self.browse = ttk.Button(panel, text='Browse...', command=self.pick_game)
-        self.browse.grid(row=4, column=1, padx=(8, 0), pady=(4, 12))
+        self.folder_entry = ttk.Entry(game_card, textvariable=self.folder)
+        self.folder_entry.grid(row=1, column=0, sticky='ew')
+        self.browse = ttk.Button(game_card, text='CHOOSE DISC...', style='Secondary.TButton', command=self.pick_game)
+        self.browse.grid(row=1, column=1, padx=(10, 0))
         self.movies = tk.BooleanVar(value=True)
-        self.movies_check = ttk.Checkbutton(panel, text='Include opening and ending movies (recommended)', variable=self.movies)
-        self.folder_button = ttk.Button(panel, text='Use an already extracted folder...', command=self.pick_folder)
-        self.folder_button.grid(row=5, column=0, columnspan=2, sticky='w', pady=(0, 12))
-        self.movies_check.grid(row=6, column=0, columnspan=2, sticky='w')
-        ttk.Label(panel, text='Headset (developer mode and USB debugging must be enabled)').grid(row=7, column=0, sticky='w', pady=(16, 4))
+        self.folder_button = ttk.Button(game_card, text='USE EXTRACTED FOLDER...', style='Secondary.TButton', command=self.pick_folder)
+        self.folder_button.grid(row=2, column=0, sticky='w', pady=(10, 0))
+        self.movies_check = ttk.Checkbutton(game_card, text='Include opening and ending movies',
+                                             style='Card.TCheckbutton', variable=self.movies)
+        self.movies_check.grid(row=2, column=1, sticky='e', padx=(10, 0), pady=(10, 0))
+        ttk.Label(game_card, text='Uses your legally obtained ISO, RVZ, WBFS, NKit ISO, or extracted disc folder.',
+                  style='Muted.TLabel').grid(row=3, column=0, columnspan=2, sticky='w', pady=(10, 0))
+
+        quest_card = ttk.Frame(panel, style='Card.TFrame', padding=16)
+        quest_card.grid(row=1, column=0, sticky='ew', pady=(14, 0))
+        quest_card.columnconfigure(0, weight=1)
+        ttk.Label(quest_card, text='02   META QUEST OVER USB', style='Step.TLabel').grid(
+            row=0, column=0, columnspan=2, sticky='w', pady=(0, 11))
         self.device = tk.StringVar()
-        self.devices = ttk.Combobox(panel, textvariable=self.device, state='readonly')
-        self.devices.grid(row=8, column=0, sticky='ew')
-        self.refresh_button = ttk.Button(panel, text='Refresh', command=self.refresh)
-        self.refresh_button.grid(row=8, column=1, padx=(8, 0))
-        ttk.Button(panel, text='Developer mode help', command=lambda: webbrowser.open(DEVELOPER_HELP)).grid(row=9, column=0, sticky='w', pady=(4, 12))
-        self.install_button = ttk.Button(panel, text='Install', command=self.start)
-        self.install_button.grid(row=10, column=0, sticky='w', pady=(0, 8))
+        self.devices = ttk.Combobox(quest_card, textvariable=self.device, state='readonly')
+        self.devices.grid(row=1, column=0, sticky='ew')
+        self.refresh_button = ttk.Button(quest_card, text='REFRESH', style='Secondary.TButton', command=self.refresh)
+        self.refresh_button.grid(row=1, column=1, padx=(10, 0))
+        help_button = ttk.Button(quest_card, text='DEVELOPER MODE HELP', style='Secondary.TButton',
+                                 command=lambda: webbrowser.open(DEVELOPER_HELP))
+        help_button.grid(row=2, column=0, sticky='w', pady=(10, 0))
+        ttk.Label(quest_card, text='Connect the Quest and allow USB debugging inside the headset.',
+                  style='Muted.TLabel').grid(row=2, column=1, sticky='e', padx=(10, 0), pady=(10, 0))
+
+        self.install_button = ttk.Button(panel, text='INSTALL GALAXYQUEST TABLETOP MR ON QUEST',
+                                         style='Primary.TButton', command=self.start)
+        self.install_button.grid(row=2, column=0, sticky='ew', pady=(14, 0))
         self.status = tk.StringVar(value='Ready. Your game will be converted and copied to the headset.')
-        ttk.Label(panel, textvariable=self.status, wraplength=670).grid(row=11, column=0, columnspan=2, sticky='w')
-        self.bar = ttk.Progressbar(panel, maximum=100)
-        self.bar.grid(row=12, column=0, columnspan=2, sticky='ew', pady=(8, 10))
-        self.log = tk.Text(panel, height=6, state='disabled', wrap='word')
-        self.log.grid(row=13, column=0, columnspan=2, sticky='nsew')
+        ttk.Label(panel, textvariable=self.status, style='Footer.TLabel', wraplength=840).grid(
+            row=3, column=0, sticky='w', pady=(10, 0))
+        self.bar = ttk.Progressbar(panel, maximum=100, style='Galatea.Horizontal.TProgressbar')
+        self.bar.grid(row=4, column=0, sticky='ew', pady=(8, 10))
+        self.log = tk.Text(panel, height=5, state='disabled', wrap='word', background=THEME['log'],
+                           foreground='#dbe2ef', insertbackground=THEME['text'], selectbackground=THEME['purple'],
+                           relief='solid', borderwidth=1, highlightthickness=1, highlightbackground=THEME['border'],
+                           font=('Consolas', 8))
+        self.log.grid(row=5, column=0, sticky='nsew')
+        ttk.Label(panel, text='GALATEA DIORAMA MODS  |  The installer never contains commercial game data.',
+                  style='Footer.TLabel').grid(row=6, column=0, sticky='w', pady=(10, 0))
         self.root.after(100, self.drain)
         self.root.after(200, self.refresh)
+
+    def draw_header(self, event=None):
+        canvas = self.header
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        canvas.delete('all')
+        left = (24, 31, 63)
+        right = (55, 27, 82)
+        step = 4
+        for x in range(0, width, step):
+            t = x / max(1, width - 1)
+            color = '#%02x%02x%02x' % tuple(round(left[i] + (right[i] - left[i]) * t) for i in range(3))
+            canvas.create_rectangle(x, 0, x + step, height, fill=color, outline=color)
+        canvas.create_oval(width - 245, -155, width + 115, 205, fill='#392553', outline='')
+        canvas.create_line(0, height - 2, width, height - 2, fill=THEME['orange'], width=3)
+        canvas.create_text(29, 22, anchor='nw', text='GALATEA DIORAMA MODS', fill=THEME['orange'],
+                           font=('Segoe UI', 13, 'bold'))
+        canvas.create_text(25, 52, anchor='nw', text=PRODUCT_NAME, fill='white',
+                           font=('Segoe UI', 27, 'bold'))
+        canvas.create_text(29, 105, anchor='nw', text='Your galaxy, placed as a living mixed-reality tabletop.',
+                           fill=THEME['muted'], font=('Segoe UI', 9))
 
     def pick_game(self):
         path = self.filedialog.askopenfilename(title='Choose your Super Mario Galaxy copy',
