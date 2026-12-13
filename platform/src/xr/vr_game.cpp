@@ -44,8 +44,12 @@ void main() {
 const char* kBlitFs = R"(#version 320 es
 precision mediump float;
 uniform sampler2D uTex;
+uniform highp sampler2D uDepth;
+uniform sampler2D uSky;
 uniform float uBrightness;
 uniform float uVignette;  // 0 = off .. 1 = strong
+uniform float uTabletop;  // 1 = premultiplied coverage over passthrough
+uniform float uSkyTint;    // opacity of the world's sky over passthrough
 uniform vec4 uWipe;       // closed (0..1), kind (0 fade, 1 ring), ring centre uv
 uniform vec4 uWipeColor;  // linear colour, w = width / height of the eye
 in vec2 vUv;
@@ -56,17 +60,50 @@ void main() {
     vec2 d = vUv * 2.0 - 1.0;
     float edge = smoothstep(0.35, 1.05, length(d));
     float v = 1.0 - uVignette * edge;
-    vec3 c = toLinear(sourceColor()) * v;
+    vec4 source = texture(uTex, vUv);
+    vec3 sourceRgb = sourceColor();
+    vec3 c = toLinear(sourceRgb) * v;
+    highp float sceneDepth = texture(uDepth, vUv).r;
+    // Some of Galaxy's opaque EFB passes deliberately leave alpha at zero
+    // and later clear/reuse depth, even though their colour is part of the
+    // final picture.  Colour is therefore a third coverage source. Good Egg
+    // also leaves its saturated blue EFB fill after those passes; it is not
+    // geometry and must remain passthrough.
+    float colorCoverage = step(1.0 / 1024.0, max(sourceRgb.r, max(sourceRgb.g, sourceRgb.b)));
+    float blueFill = smoothstep(0.12, 0.22, sourceRgb.b - max(sourceRgb.r, sourceRgb.g))
+                   * (1.0 - smoothstep(0.03, 0.10, abs(sourceRgb.r - sourceRgb.g)));
+    float coverage = uTabletop > 0.5
+        ? max(max(source.a, 1.0 - step(0.9995, sceneDepth)), colorCoverage)
+        : 1.0;
+    if (uTabletop > 0.5) coverage *= 1.0 - blueFill;
+    float sceneCoverage = coverage;
+    float tintMask = 1.0;
     if (uWipe.y < 0.5) {
-        c = mix(c, uWipeColor.rgb, uWipe.x);
+        if (uTabletop > 0.5) {
+            coverage *= 1.0 - uWipe.x;
+            tintMask *= 1.0 - uWipe.x;
+        }
+        else c = mix(c, uWipeColor.rgb, uWipe.x);
     } else {
         // A ring closing on its centre (radius in units of the eye's height;
         // 1.6 clears the view from any centre on it).
         float r = (1.0 - uWipe.x) * 1.6;
         float inside = 1.0 - smoothstep(r - 0.015, r, length((vUv - uWipe.zw) * vec2(uWipeColor.w, 1.0)));
-        c = mix(uWipeColor.rgb, c, inside);
+        if (uTabletop > 0.5) {
+            coverage *= inside;
+            tintMask *= inside;
+        }
+        else c = mix(uWipeColor.rgb, c, inside);
     }
-    oColor = vec4(c * uBrightness, 1.0);
+    if (uTabletop > 0.5) {
+        float a = coverage * uBrightness;
+        vec4 sky = texture(uSky, vUv);
+        float skyCoverage = max(sky.a, step(1.0 / 1024.0, max(sky.r, max(sky.g, sky.b))));
+        float skyA = (1.0 - sceneCoverage) * skyCoverage * uSkyTint * uBrightness * tintMask;
+        oColor = vec4(c * a + toLinear(sky.rgb) * skyA, a + skyA);
+    } else {
+        oColor = vec4(c * uBrightness, 1.0);
+    }
 }
 )";
 
@@ -176,6 +213,44 @@ vec3 sourceColor() {
     float qk = wg * t + wj * u + v;
     vec3 sum = (b + e) * qbe + (c + h) * qch + (i + n) * qin + (l + o) * qlo + f * qf + g * qg + j * qj + k * qk;
     return clamp(sum / (2.0 * (qbe + qch + qin + qlo) + qf + qg + qj + qk), 0.0, 1.0);
+}
+)";
+
+// A one-pixel summary of the current world's palette. Unlike the visible
+// sky-background option, this samples the already-rendered scene as well as
+// the sky, so a lava planet reads warm even when its outer sky is black.
+// Saturated pixels count more than neutral ones; blue EFB clear colour is
+// rejected with the same test used by the tabletop compositor.
+const char* kTintSampleFs = R"(#version 320 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uDepth;
+uniform sampler2D uSky;
+out vec4 oColor;
+void main() {
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            vec2 uv = (vec2(x, y) + 0.5) / 8.0;
+            vec4 scene = texture(uScene, uv);
+            vec3 sky = texture(uSky, uv).rgb;
+            float depth = texture(uDepth, uv).r;
+            float signal = max(scene.r, max(scene.g, scene.b));
+            float blueFill = smoothstep(0.12, 0.22, scene.b - max(scene.r, scene.g))
+                           * (1.0 - smoothstep(0.03, 0.10, abs(scene.r - scene.g)));
+            float coverage = max(max(scene.a, 1.0 - step(0.9995, depth)), step(1.0 / 1024.0, signal));
+            coverage *= 1.0 - blueFill;
+            vec3 c = mix(sky, scene.rgb, coverage);
+            float hi = max(c.r, max(c.g, c.b));
+            float lo = min(c.r, min(c.g, c.b));
+            float saturation = hi - lo;
+            float weight = 0.02 + hi * (0.10 + 3.5 * saturation * saturation);
+            sum += c * weight;
+            total += weight;
+        }
+    }
+    oColor = vec4(sum / max(total, 1e-4), 1.0);
 }
 )";
 
@@ -328,12 +403,13 @@ void main() {
 }
 )";
 
-GLuint sQuadProgram, sLaserProgram, sLayerProgram, sVao;
+GLuint sQuadProgram, sLaserProgram, sLayerProgram, sTintSampleProgram, sVao;
 GLint sLayerTex, sLayerMvp, sLayerUvScale;
+GLint sTintSampleScene, sTintSampleDepth, sTintSampleSky;
 // Composite programs: plain, CAS at 1:1, CAS scaling.
 struct BlitProgram {
     GLuint program = 0;
-    GLint tex, brightness, vignette, wipe, wipeColor, casPeak, casScale;
+    GLint tex, depth, sky, brightness, vignette, tabletop, skyTint, wipe, wipeColor, casPeak, casScale;
 };
 enum { kBlitPlainProgram, kBlitCas1Program, kBlitCasScaledProgram };
 BlitProgram sBlit[3];
@@ -402,10 +478,14 @@ unsigned sSkipsSeen = 0;
 // Brightness of what is drawn over the view (panels, laser).
 float overlayBrightness() { return (1.0f - sFade) * (1.0f - sWipeDim) * (1.0f - sSkipDim); }
 
-gpu::EfbTarget sEye[2], sHud, sFlat;
+gpu::EfbTarget sEye[2], sSky[2], sSkyTint, sTintProbe, sHud, sFlat;
 bool sVrMode = false;
 vr::RigState sRig;
 vr::RigParams sRigParams;
+// The live anchor is moved by the grip gestures. Keep the configured home
+// placement separately so RECENTER can return to it.
+float sDioramaHomeHeight = 0.8f;
+float sDioramaHomeDistance = 1.2f;
 // PETARI_CUTTEST: a much wider cutaway, to see it in captures.
 bool sCutawayTest = false;
 // Comfort settings (see vr::loadSettings).
@@ -420,7 +500,7 @@ bool sSharpen = false;        // AMD FidelityFX CAS in the composite
 float sSharpness = 0.5f;      // its strength, 0..1
 float sMinScale = 0.8f;       // lowest render scale (min_resolution)
 float sViewMargin = 0.0f;     // extra field of view drawn round each eye's in the diorama, as a share of it (view_margin)
-bool sGiantScreen = true;     // gameplay on the giant virtual screen (giant_screen; the default at first start)
+bool sGiantScreen = false;    // this fork opens gameplay as the tabletop diorama
 bool sStereoScreen = false;   // the giant screen's picture as a stereo pair (stereo_screen)
 float sStereoDepth = 1.75f;   // how far before the farthest things Mario is drawn, in eye distances (stereo_depth)
 float sStereoFar = 0.95f;     // the farthest things' distance apart on the screen, in eye distances (stereo_far)
@@ -440,12 +520,20 @@ std::atomic<float> sSmoothTurnPush{0.0f};
 // How far the view is pitched up, degrees, on the giant screen and in the
 // diorama (screen_tilt, diorama_tilt; xr_app.cpp tilts the app's space).
 float sScreenTilt = 0.0f, sDioramaTilt = 0.0f;
-// The room around the giant screen instead of the dark (passthrough): the
-// eye images are see-through where nothing is drawn, over the headset's
-// passthrough layer (xr_app.cpp).
-bool sPassthrough = false;       // the setting
+// The real room behind the diorama and the virtual screens: the eye images
+// are see-through where nothing is drawn, over the headset's passthrough
+// layer (xr_app.cpp).
+bool sPassthrough = true;        // tabletop fork: the room is on by default
 bool sPassAvailable = false;     // the headset can show its passthrough
 float sPassAmount = 0.0f;        // how far the room is faded in, 0..1
+std::atomic<bool> sSpatialAudio{true};
+std::atomic<float> sSpatialAudioMinVolume{0.15f};
+std::atomic<bool> sPassthroughSky{false};
+std::atomic<float> sPassthroughSkyStrength{0.20f};
+std::atomic<bool> sPassthroughTint{false};
+std::atomic<float> sPassthroughTintStrength{0.78f};
+std::atomic<float> sPassthroughTintR{0.55f}, sPassthroughTintG{0.62f}, sPassthroughTintB{0.90f};
+uint64_t sPassthroughTintSampleFrame = 0;
 float sSwapchainScale = 0.0f;    // the eye swapchains' size, fixed when they are made
 float sRefreshRates[8];          // the display's refresh rates (xr_app.cpp)
 int sRefreshRateCount = 0;
@@ -457,6 +545,57 @@ float sCutAmount = 0.0f;  // cutaway grown in (1) while the player is hidden
 xm::Mat4 sStageFromView = xm::Mat4::identity();
 uint64_t sLastFrame = 0;
 std::string sSettingsPath;  // petari_vr.ini
+
+// Room-space manipulation shared with the other Galatea tabletop builds.
+// One grip drags the anchor; two grips drag, turn and scale it.
+struct TabletopGestureState {
+    uint32_t mask = 0;
+    xm::Vec3 startHands[2];
+    xm::Vec3 lastHands[2];
+    xm::Vec3 rotationLine{1, 0, 0};
+    xm::Vec3 anchor;
+    float scale = 0.002f;
+    bool playerValid = false;
+    xm::Vec3 playerStage{0, 0, 0};
+    xm::Vec3 expectedPlayerStage{0, 0, 0};
+    bool pivotValid = false;
+    xm::Vec3 pivotWorld{0, 0, 0};
+    xm::Vec3 pivotStage{0, 0, 0};
+    float turnDegrees = 0.0f;
+};
+TabletopGestureState sTabletopGesture;
+float sGestureTurnBy = 0.0f;
+std::mutex sGestureRotationLock;
+xm::Quat sGestureRotation{0, 0, 0, 1};
+bool sGesturePivotValid = false;
+xm::Vec3 sGesturePivotWorld{0, 0, 0};
+std::mutex sTabletopPlayerLock;
+bool sTabletopPlayerValid = false;
+xm::Vec3 sTabletopPlayerStage{0, 0, 0};
+xm::Vec3 sTabletopPlayerWorld{0, 0, 0};
+std::atomic<int> sRecenterDiorama{0};
+std::atomic<bool> sAlignMarioDiorama{false};
+uint64_t sRecenterAfterFrame = 0;
+
+xm::Quat multiply(xm::Quat a, xm::Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+
+// The shortest stage-space rotation taking unit a to unit b.
+xm::Quat rotationBetween(xm::Vec3 a, xm::Vec3 b) {
+    xm::Vec3 c = xm::cross(a, b);
+    float d = fminf(1.0f, fmaxf(-1.0f, xm::dot(a, b)));
+    if (d < -0.9999f) {
+        xm::Vec3 axis = xm::normalize(xm::cross(fabsf(a.x) < 0.9f ? xm::Vec3{1, 0, 0} : xm::Vec3{0, 1, 0}, a));
+        return {axis.x, axis.y, axis.z, 0.0f};
+    }
+    float w = 1.0f + d;
+    float n = sqrtf(w * w + xm::dot(c, c));
+    return n > 1e-6f ? xm::Quat{c.x / n, c.y / n, c.z / n, w / n} : xm::Quat{0, 0, 0, 1};
+}
 
 // Panels in stage space (the app's space: its origin is the head's position
 // when the session started, facing where it faced; see xr_app.cpp).
@@ -471,6 +610,14 @@ xm::Vec3 screenCenter() { return sGiantScreen ? xm::Vec3{0.0f, 0.0f, -sScreenDis
 float screenWidth() { return sGiantScreen ? 5.33f : 3.2f; }
 const xm::Vec3 kHudCenter{0.0f, -0.08f, -1.0f};
 const float kHudWidth = 1.45f;
+xm::Vec3 sPauseHudCenter = kHudCenter;
+xm::Vec3 sPauseHudRight{1, 0, 0}, sPauseHudUp{0, 1, 0}, sPauseHudNormal{0, 0, 1};
+xm::Quat sPauseHudOrientation{0, 0, 0, 1};
+bool sPausePoseActive = false;
+bool sPauseMenuWasOpen = false;
+
+xm::Vec3 hudCenter() { return sPausePoseActive ? sPauseHudCenter : kHudCenter; }
+xm::Quat hudOrientation() { return sPausePoseActive ? sPauseHudOrientation : xm::Quat{0, 0, 0, 1}; }
 
 // ---------------------------------------------------------------------------
 // The giant screen in stereoscopic 3D (stereo_screen).  The game frame is
@@ -606,8 +753,12 @@ BlitProgram linkBlit(const char* source) {
     BlitProgram b;
     b.program = link(kBlitVs, fs);
     b.tex = glGetUniformLocation(b.program, "uTex");
+    b.depth = glGetUniformLocation(b.program, "uDepth");
+    b.sky = glGetUniformLocation(b.program, "uSky");
     b.brightness = glGetUniformLocation(b.program, "uBrightness");
     b.vignette = glGetUniformLocation(b.program, "uVignette");
+    b.tabletop = glGetUniformLocation(b.program, "uTabletop");
+    b.skyTint = glGetUniformLocation(b.program, "uSkyTint");
     b.wipe = glGetUniformLocation(b.program, "uWipe");
     b.wipeColor = glGetUniformLocation(b.program, "uWipeColor");
     b.casPeak = glGetUniformLocation(b.program, "uCasPeak");
@@ -624,8 +775,8 @@ void ensureTarget(gpu::EfbTarget& t, int w, int h) {
 
 // A panel of the given width (height from the texture aspect) at `center`,
 // facing +Z.
-xm::Mat4 panelModel(xm::Vec3 center, float width, float aspect) {
-    xm::Mat4 m = xm::translation(center);
+xm::Mat4 panelModel(xm::Vec3 center, float width, float aspect, xm::Quat orientation = {0, 0, 0, 1}) {
+    xm::Mat4 m = xm::poseMatrix(orientation, center);
     xm::Mat4 s = xm::Mat4::identity();
     s.at(0, 0) = width;
     s.at(1, 1) = width / aspect;
@@ -657,10 +808,49 @@ void drawPanel(const gpu::EfbTarget& tex, const xm::Mat4& mvp, bool opaque) { dr
 
 // Distance along the ray to the plane of a panel facing +Z (1 m if parallel
 // or behind).
-float panelDistance(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center) {
-    if (fabsf(d.z) < 1e-4f) return 1.0f;
-    float t = (center.z - o.z) / d.z;
+float panelDistance(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center, xm::Vec3 normal = {0, 0, 1}) {
+    float dn = xm::dot(d, normal);
+    if (fabsf(dn) < 1e-4f) return 1.0f;
+    float t = xm::dot(center - o, normal) / dn;
     return t > 0.0f ? t : 1.0f;
+}
+
+// Freeze the pause UI in front of where the player is looking when it opens.
+// It is intentionally not head-locked: the player can look around it, and a
+// later open takes a new pose if they have walked elsewhere in the room.
+void capturePausePose(const vr::FrameInfo& frame) {
+    xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
+    xm::Vec3 forward = xm::rotate(frame.eyes[0].orientation, {0, 0, -1}) + xm::rotate(frame.eyes[1].orientation, {0, 0, -1});
+    forward.y = 0.0f;
+    if (xm::length(forward) < 0.05f) forward = {0, 0, -1};
+    forward = xm::normalize(forward);
+    xm::Vec3 up{0, 1, 0};
+    xm::Vec3 right = xm::normalize(xm::cross(forward, up));
+    xm::Vec3 normal = forward * -1.0f;
+
+    sPauseHudCenter = head + forward * 1.0f - up * 0.08f;
+    sPauseHudRight = right;
+    sPauseHudUp = up;
+    sPauseHudNormal = normal;
+    xm::Mat4 basis = xm::Mat4::identity();
+    xm::Vec3 axes[3] = {right, up, normal};
+    for (int c = 0; c < 3; c++) {
+        basis.at(0, c) = axes[c].x;
+        basis.at(1, c) = axes[c].y;
+        basis.at(2, c) = axes[c].z;
+    }
+    sPauseHudOrientation = xm::quatFromMatrix(basis);
+
+    // Match the established layout: the VR panel sits at the menu's right,
+    // a little nearer, and turns inward to face the captured head position.
+    xm::Vec3 settingsCenter = sPauseHudCenter + right * 0.60f - up * 0.04f + normal * 0.12f;
+    xm::Vec3 settingsNormal = xm::normalize(head - settingsCenter);
+    xm::Vec3 settingsRight = xm::normalize(xm::cross(up, settingsNormal));
+    xm::Vec3 settingsUp = xm::normalize(xm::cross(settingsNormal, settingsRight));
+    vr::settingsSetPose(settingsCenter, settingsRight, settingsUp, settingsNormal);
+    sPausePoseActive = true;
+    port_log("vr: pause menu placed from head %.2f %.2f %.2f toward %.2f %.2f %.2f; centre %.2f %.2f %.2f", head.x, head.y, head.z,
+             forward.x, forward.y, forward.z, sPauseHudCenter.x, sPauseHudCenter.y, sPauseHudCenter.z);
 }
 
 // Beam from the right controller to where it points, plus a reticle there.
@@ -771,15 +961,21 @@ void drawSkipIndicator(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
 
 // Ray (stage space) against a panel; returns the Wii pointer position
 // (-1..1, x right, y down) if it hits.
-bool rayPanel(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center, float width, float aspect, float* px, float* py) {
-    if (fabsf(d.z) < 1e-4f) return false;
-    float t = (center.z - o.z) / d.z;
+bool rayPanel(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center, xm::Vec3 right, xm::Vec3 up, xm::Vec3 normal, float width, float aspect, float* px,
+              float* py) {
+    float dn = xm::dot(d, normal);
+    if (fabsf(dn) < 1e-4f) return false;
+    float t = xm::dot(center - o, normal) / dn;
     if (t <= 0.0f) return false;
-    xm::Vec3 hit = o + d * t;
+    xm::Vec3 hit = o + d * t - center;
     float height = width / aspect;
-    *px = (hit.x - center.x) / (width * 0.5f);
-    *py = -(hit.y - center.y) / (height * 0.5f);
+    *px = xm::dot(hit, right) / (width * 0.5f);
+    *py = -xm::dot(hit, up) / (height * 0.5f);
     return *px > -1.3f && *px < 1.3f && *py > -1.3f && *py < 1.3f;
+}
+
+bool rayPanel(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center, float width, float aspect, float* px, float* py) {
+    return rayPanel(o, d, center, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, width, aspect, px, py);
 }
 
 
@@ -787,12 +983,12 @@ bool rayPanel(xm::Vec3 o, xm::Vec3 d, xm::Vec3 center, float width, float aspect
 // diorama's axes for Mario's movement (port_vr_move_axes), in world space.
 std::mutex sCullLock;
 bool sCullValid = false;
-float sCullMtx[12], sCullTanX = 1.0f, sCullTanY = 1.0f;
+float sCullMtx[12], sAudioListenerMtx[12], sCullTanX = 1.0f, sCullTanY = 1.0f;
 float sMainView[12];          // the game's main camera this frame (port_vr_main_view)
 bool sMainViewValid = false;
 xm::Vec3 sMoveRight{1, 0, 0}, sMoveUp{0, 1, 0}, sMoveForward{0, 0, -1};
 
-void publishCullView(const vr::FrameInfo& frame) {
+void publishCullView(const vr::FrameInfo& frame, const gpu::CameraInfo& cam) {
     // Centre eye in stage space.
     const vr::EyeInfo& e0 = frame.eyes[0];
     const vr::EyeInfo& e1 = frame.eyes[1];
@@ -802,12 +998,55 @@ void publishCullView(const vr::FrameInfo& frame) {
     xm::Vec3 up = vr::stageDirToWorld(sRig, xm::rotate(q, {0, 1, 0}));
     xm::Vec3 fwd = vr::stageDirToWorld(sRig, xm::rotate(q, {0, 0, -1}));
     xm::Vec3 p = vr::stageToWorld(sRig, sRigParams, pos);
+    {
+        std::lock_guard<std::mutex> playerLock(sTabletopPlayerLock);
+        sTabletopPlayerValid = (cam.flags & PORT_GX_CAMERA_PLAYER) != 0;
+        if (sTabletopPlayerValid) {
+            sTabletopPlayerWorld = {cam.player[0], cam.player[1], cam.player[2]};
+            sTabletopPlayerStage = vr::worldToStage(sRig, sRigParams, sTabletopPlayerWorld);
+        }
+    }
     std::lock_guard<std::mutex> lock(sCullLock);
     float m[12] = {left.x, up.x, fwd.x, p.x, left.y, up.y, fwd.y, p.y, left.z, up.z, fwd.z, p.z};
     memcpy(sCullMtx, m, sizeof(m));
-    sMoveRight = vr::stageDirToWorld(sRig, {1, 0, 0});
-    sMoveUp = vr::stageDirToWorld(sRig, {0, 1, 0});
-    sMoveForward = vr::stageDirToWorld(sRig, {0, 0, -1});
+    // Galaxy's 3-D mixer takes the same world-to-view matrix as its game
+    // camera. Build one from the headset pose in the miniature's world so
+    // every existing positional sound is automatically head-relative.
+    xm::Vec3 right = left * -1.0f;
+    xm::Vec3 back = fwd * -1.0f;
+    float audio[12] = {right.x, right.y, right.z, -xm::dot(right, p), up.x, up.y, up.z, -xm::dot(up, p),
+                       back.x,  back.y,  back.z,  -xm::dot(back, p)};
+    memcpy(sAudioListenerMtx, audio, sizeof(audio));
+    if (sRigParams.staticWorld) {
+        // These are the actual screen axes in game world space. Galaxy's own
+        // movement code projects them onto Mario's curved ground and handles
+        // the underside. Projecting them here as well (Test 8) lost the screen
+        // orientation exactly where Mario was upside down.
+        sMoveRight = xm::normalize(left * -1.0f);
+        sMoveUp = xm::normalize(up);
+        sMoveForward = xm::normalize(fwd);
+        static bool wasUnder = false;
+        xm::Vec3 playerUp{cam.playerUp[0], cam.playerUp[1], cam.playerUp[2]};
+        bool under = (cam.flags & PORT_GX_CAMERA_PLAYER) && xm::length(playerUp) > 0.5f && xm::dot(xm::normalize(playerUp), sRig.up) < -0.25f;
+        if (under != wasUnder) {
+            port_log("tabletop: Mario %s; stick uses headset screen axes", under ? "on the underside" : "back on the near side");
+            wasUnder = under;
+        }
+    } else {
+        // Preserve the moving diorama's established headset-relative controls
+        // exactly: flatten head forward against the displayed world up.
+        xm::Vec3 moveUp = sRig.up;
+        xm::Vec3 moveForward = fwd - moveUp * xm::dot(fwd, moveUp);
+        float moveLength = xm::length(moveForward);
+        if (moveLength < 0.001f) {
+            moveForward = vr::stageDirToWorld(sRig, {0, 0, -1});
+            moveForward = moveForward - moveUp * xm::dot(moveForward, moveUp);
+            moveLength = xm::length(moveForward);
+        }
+        sMoveForward = moveForward * (1.0f / moveLength);
+        sMoveRight = xm::normalize(xm::cross(sMoveForward, moveUp));
+        sMoveUp = moveUp;
+    }
     // Both eyes' field of view plus a margin for head motion before the next
     // game frame is shown.
     sCullTanX = frame.cullTanX * 1.35f;
@@ -842,6 +1081,7 @@ extern "C" void port_vr_wipe(int kind, float closed, unsigned int rgb) {
 }
 
 extern "C" int port_vr_diorama(void) { return sDioramaShown.load(); }
+extern "C" void port_vr_diorama_new_level(void) { sRecenterDiorama.store(2); }
 
 namespace {
 std::atomic<const void*> sTransitHost{nullptr};
@@ -889,6 +1129,27 @@ extern "C" int port_vr_cull_view(float* cameraMtx, float* tanHalfX, float* tanHa
     memcpy(cameraMtx, sCullMtx, sizeof(sCullMtx));
     *tanHalfX = sCullTanX;
     *tanHalfY = sCullTanY;
+    return 1;
+}
+
+extern "C" int port_vr_audio_listener(float* viewMtx, float* minVolume) {
+    std::lock_guard<std::mutex> lock(sCullLock);
+    if (!sCullValid || !sSpatialAudio.load()) return 0;
+    memcpy(viewMtx, sAudioListenerMtx, sizeof(sAudioListenerMtx));
+    *minVolume = sSpatialAudioMinVolume.load();
+    return 1;
+}
+
+// The OpenXR thread uses this colour to update the headset's native
+// passthrough LUT. Keep it separate from passthrough_sky: that option draws
+// the original sky behind the diorama, while this one leaves the real room
+// visible and only borrows the current world's palette.
+extern "C" int port_vr_passthrough_tint(float* rgb, float* strength) {
+    if (!sPassthroughTint.load() || !sDioramaShown.load()) return 0;
+    rgb[0] = sPassthroughTintR.load();
+    rgb[1] = sPassthroughTintG.load();
+    rgb[2] = sPassthroughTintB.load();
+    *strength = sPassthroughTintStrength.load();
     return 1;
 }
 
@@ -961,13 +1222,22 @@ namespace {
 #define NUMBER(v) [] { return v; }, [](float x) { v = x; }
 vr::Setting sSettings[] = {
     {"diorama_scale", 0.05f, 20.0f, 0.0f, [] { return sRigParams.scale * 500.0f; }, [](float x) { sRigParams.scale = x / 500.0f; }},
-    {"diorama_height", -3.0f, 3.0f, 0.0f, [] { return -sRigParams.anchor.y; }, [](float x) { sRigParams.anchor.y = -x; }},
-    {"diorama_distance", 0.2f, 20.0f, 0.0f, [] { return -sRigParams.anchor.z; }, [](float x) { sRigParams.anchor.z = -x; }},
+    {"diorama_height", -3.0f, 3.0f, 0.0f, [] { return sDioramaHomeHeight; },
+     [](float x) {
+         sDioramaHomeHeight = x;
+         sRigParams.anchor.y = -x;
+     }},
+    {"diorama_distance", 0.2f, 20.0f, 0.0f, [] { return sDioramaHomeDistance; },
+     [](float x) {
+         sDioramaHomeDistance = x;
+         sRigParams.anchor.z = -x;
+     }},
     {"follow_smoothing", 0.0f, 10.0f, 0.0f, NUMBER(sRigParams.posHalfLife)},
     {"turn_smoothing", 0.0f, 10.0f, 0.0f, NUMBER(sRigParams.rotHalfLife)},
     {"vignette", 0.0f, 1.0f, 0.0f, NUMBER(sVignetteStrength)},
     {"cutaway", 0.0f, 1.0f, 0.0f, FLAG(sCutawayOn)},
     {"turn_with_camera", 0.0f, 1.0f, 0.0f, FLAG(sRigParams.turnWithCamera)},
+    {"static_diorama", 0.0f, 1.0f, 0.0f, FLAG(sRigParams.staticWorld)},
     {"diorama_tilt", -45.0f, 90.0f, 0.0f, NUMBER(sDioramaTilt)},
     {"skip_hold", 0.0f, 10.0f, 0.0f, [] { return sSkipHold; },
      [](float x) {
@@ -996,6 +1266,17 @@ vr::Setting sSettings[] = {
     {"screen_distance", 1.0f, 20.0f, 0.0f, NUMBER(sScreenDistance)},
     {"screen_tilt", -45.0f, 90.0f, 0.0f, NUMBER(sScreenTilt)},
     {"passthrough", 0.0f, 1.0f, 0.0f, FLAG(sPassthrough)},
+    {"spatial_audio", 0.0f, 1.0f, 1.0f, [] { return sSpatialAudio.load() ? 1.0f : 0.0f; }, [](float x) { sSpatialAudio.store(x != 0.0f); }},
+    {"spatial_audio_min_volume", 0.0f, 0.75f, 0.15f, [] { return sSpatialAudioMinVolume.load(); },
+     [](float x) { sSpatialAudioMinVolume.store(x); }},
+    {"passthrough_sky", 0.0f, 1.0f, 0.0f, [] { return sPassthroughSky.load() ? 1.0f : 0.0f; },
+     [](float x) { sPassthroughSky.store(x != 0.0f); }},
+    {"passthrough_sky_strength", 0.0f, 0.6f, 0.20f, [] { return sPassthroughSkyStrength.load(); },
+     [](float x) { sPassthroughSkyStrength.store(x); }},
+    {"passthrough_tint", 0.0f, 1.0f, 0.0f, [] { return sPassthroughTint.load() ? 1.0f : 0.0f; },
+     [](float x) { sPassthroughTint.store(x != 0.0f); }},
+    {"passthrough_tint_strength", 0.0f, 1.0f, 0.78f, [] { return sPassthroughTintStrength.load(); },
+     [](float x) { sPassthroughTintStrength.store(x); }},
     {"stereo_screen", 0.0f, 1.0f, 0.0f, FLAG(sStereoScreen)},
     {"stereo_depth", 0.25f, 3.0f, 0.0f, NUMBER(sStereoDepth)},
     {"stereo_far", 0.5f, 1.0f, 0.0f, NUMBER(sStereoFar)},
@@ -1090,12 +1371,186 @@ int refreshRates(float* rates, int max) {
     return n;
 }
 bool invertCamera() { return sInvertCamera; }
+void recenterDiorama() {
+    port_log("tabletop: RECENTER requested");
+    sRecenterDiorama.store(1);
+}
+void alignMarioDiorama() { sAlignMarioDiorama.store(true); }
 float spinShakeSpeed() { return 2.5f * sSpinShakeStrength; }
 float viewTilt() { return sGiantScreen ? sScreenTilt : sDioramaTilt; }
-bool passthroughWanted() { return sPassthrough && !sShownVrMode; }
+bool passthroughWanted() { return sPassthrough; }
 float passthroughShown() { return sPassAmount; }
 bool passthroughAvailable() { return sPassAvailable; }
 void setPassthroughAvailable(bool available) { sPassAvailable = available; }
+bool tabletopActive() { return sVrMode && sPassthrough && sPassAvailable; }
+void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]) {
+    if (!tabletopActive()) mask = 0;
+    if (mask != sTabletopGesture.mask) {
+        if (sTabletopGesture.mask && !mask) {
+            float pivotErrorCm = -1.0f;
+            if (sTabletopGesture.playerValid) {
+                std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+                if (sTabletopPlayerValid) pivotErrorCm = xm::length(sTabletopPlayerStage - sTabletopGesture.expectedPlayerStage) * 100.0f;
+            }
+            port_log("tabletop: placed at %.2f %.2f %.2f, size %.2fx, 3D turn %.1f deg, pivot error %.3f cm", sRigParams.anchor.x,
+                     sRigParams.anchor.y, sRigParams.anchor.z, sRigParams.scale * 500.0f, sTabletopGesture.turnDegrees, pivotErrorCm);
+        }
+        sTabletopGesture.mask = mask;
+        sTabletopGesture.anchor = sRigParams.anchor;
+        sTabletopGesture.scale = sRigParams.scale;
+        sTabletopGesture.turnDegrees = 0.0f;
+        {
+            std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+            sTabletopGesture.playerValid = sRigParams.staticWorld && sTabletopPlayerValid;
+            if (sTabletopGesture.playerValid) {
+                sTabletopGesture.playerStage = sTabletopPlayerStage;
+                sTabletopGesture.expectedPlayerStage = sTabletopPlayerStage;
+            }
+            sTabletopGesture.pivotValid = sTabletopGesture.playerValid && mask == 3;
+            if (sTabletopGesture.pivotValid) {
+                sTabletopGesture.pivotWorld = sTabletopPlayerWorld;
+                sTabletopGesture.pivotStage = sTabletopPlayerStage;
+            }
+        }
+        for (int h = 0; h < 2; h++) {
+            sTabletopGesture.startHands[h] = hands[h];
+            sTabletopGesture.lastHands[h] = hands[h];
+        }
+        xm::Vec3 line = hands[1] - hands[0];
+        if (mask == 3 && xm::length(line) > 0.04f) sTabletopGesture.rotationLine = xm::normalize(line);
+        return;
+    }
+    if (mask == 0) return;
+
+    // Rig anchors are already expressed in room metres. Keep hand movement
+    // close to 1:1; the larger multipliers used by model-space tabletop
+    // ports made this rig jump several metres from an ordinary grip motion.
+    constexpr float kDrag = 1.0f;
+    constexpr float kDepthDrag = 1.35f;
+    auto moved = [&](xm::Vec3 start, xm::Vec3 now) {
+        return xm::Vec3{(now.x - start.x) * kDrag, (now.y - start.y) * kDrag, (now.z - start.z) * kDepthDrag};
+    };
+    if (mask == 1 || mask == 2) {
+        int h = mask == 1 ? 0 : 1;
+        xm::Vec3 drag = moved(sTabletopGesture.startHands[h], hands[h]);
+        sRigParams.anchor = sTabletopGesture.anchor + drag;
+        if (sTabletopGesture.playerValid) {
+            std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+            sTabletopPlayerStage = sTabletopGesture.playerStage + drag;
+            sTabletopGesture.expectedPlayerStage = sTabletopPlayerStage;
+        }
+    } else if (mask == 3) {
+        xm::Vec3 startCenter = (sTabletopGesture.startHands[0] + sTabletopGesture.startHands[1]) * 0.5f;
+        xm::Vec3 nowCenter = (hands[0] + hands[1]) * 0.5f;
+        xm::Vec3 effectiveCenter = startCenter + moved(startCenter, nowCenter);
+        xm::Vec3 before = sTabletopGesture.lastHands[1] - sTabletopGesture.lastHands[0];
+        xm::Vec3 after = hands[1] - hands[0];
+        float lb = xm::length(before), la = xm::length(after);
+        if (sRigParams.staticWorld) {
+            // Static mode treats the miniature as a physical object. Work
+            // incrementally so every resize and 3-D turn can stay centred on
+            // Mario even after he has walked away from the latched rig pivot.
+            xm::Vec3 lastCenter = (sTabletopGesture.lastHands[0] + sTabletopGesture.lastHands[1]) * 0.5f;
+            xm::Vec3 drag = moved(lastCenter, nowCenter);
+            float oldScale = sRigParams.scale;
+            float worldSize = oldScale * 500.0f;
+            if (lb > 0.02f) worldSize *= la / lb;
+            worldSize = fminf(3.0f, fmaxf(0.1f, worldSize));
+            float newScale = worldSize / 500.0f;
+            xm::Vec3 playerStage{};
+            bool playerValid = false;
+            {
+                std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+                playerValid = sTabletopPlayerValid;
+                playerStage = sTabletopPlayerStage;
+            }
+            xm::Vec3 scalePivot = sTabletopGesture.pivotValid ? sTabletopGesture.pivotStage : playerStage;
+            if ((sTabletopGesture.pivotValid || playerValid) && oldScale > 1e-8f) {
+                float ratio = newScale / oldScale;
+                sRigParams.anchor = scalePivot + (sRigParams.anchor - scalePivot) * ratio + drag;
+                if (playerValid) {
+                    std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+                    sTabletopPlayerStage = scalePivot + (playerStage - scalePivot) * ratio + drag;
+                    sTabletopGesture.expectedPlayerStage = sTabletopPlayerStage;
+                }
+                if (sTabletopGesture.pivotValid) sTabletopGesture.pivotStage = scalePivot + drag;
+            } else {
+                sRigParams.anchor = sRigParams.anchor + drag;
+            }
+            sRigParams.scale = newScale;
+            if (lb > 0.04f && la > 0.04f) {
+                // Follow only the hand-to-hand line. Wrist tracking supplied
+                // a second axis in Test 9, but it became singular and could
+                // flip the world. Small changes accumulate past the dead zone;
+                // large changes are caught up at at most 3 degrees a refresh.
+                xm::Vec3 targetLine = after * (1.0f / la);
+                xm::Quat q = rotationBetween(sTabletopGesture.rotationLine, targetLine);
+                float angle = 2.0f * acosf(fminf(1.0f, fabsf(q.w)));
+                constexpr float kTurnDeadZone = 0.006f;   // 0.34 deg
+                constexpr float kTurnMaxStep = 0.05236f;  // 3 deg per refresh
+                if (angle > kTurnDeadZone) {
+                    float step = fminf(angle, kTurnMaxStep);
+                    if (angle > kTurnMaxStep) {
+                        xm::Vec3 axis = xm::normalize({q.x, q.y, q.z});
+                        float half = step * 0.5f;
+                        q = {axis.x * sinf(half), axis.y * sinf(half), axis.z * sinf(half), cosf(half)};
+                    }
+                    sTabletopGesture.rotationLine = xm::normalize(xm::rotate(q, sTabletopGesture.rotationLine));
+                    sTabletopGesture.turnDegrees += step * 57.2957795f;
+                    std::lock_guard<std::mutex> lock(sGestureRotationLock);
+                    sGestureRotation = multiply(q, sGestureRotation);
+                    sGesturePivotValid = sTabletopGesture.pivotValid;
+                    sGesturePivotWorld = sTabletopGesture.pivotWorld;
+                }
+            }
+        } else {
+            float startDistance = xm::length(sTabletopGesture.startHands[1] - sTabletopGesture.startHands[0]);
+            float nowDistance = xm::length(hands[1] - hands[0]);
+            if (startDistance > 0.02f) {
+                float worldSize = sTabletopGesture.scale * 500.0f * (nowDistance / startDistance);
+                worldSize = fminf(3.0f, fmaxf(0.1f, worldSize));
+                sRigParams.scale = worldSize / 500.0f;
+            }
+            // The established moving-diorama gesture remains yaw-only and
+            // otherwise byte-for-byte equivalent to its previous behaviour.
+            sRigParams.anchor = sTabletopGesture.anchor + (effectiveCenter - startCenter);
+            before.y = 0.0f;
+            after.y = 0.0f;
+            lb = xm::length(before), la = xm::length(after);
+            if (lb > 0.04f && la > 0.04f) {
+                before = before * (1.0f / lb);
+                after = after * (1.0f / la);
+                sGestureTurnBy -= atan2f(xm::cross(before, after).y, xm::dot(before, after));
+            }
+        }
+    }
+    // The static rig's anchor is the old centre of the level, not Mario.
+    // Clamping it broke the Mario-centred scale compensation whenever that
+    // invisible point reached -0.25 m. Bound Mario's visible point instead.
+    if (sRigParams.staticWorld) {
+        std::lock_guard<std::mutex> lock(sTabletopPlayerLock);
+        if (sTabletopPlayerValid) {
+            xm::Vec3 was = sTabletopPlayerStage;
+            xm::Vec3 bounded{fminf(4.0f, fmaxf(-4.0f, sTabletopPlayerStage.x)),
+                             fminf(2.0f, fmaxf(-3.0f, sTabletopPlayerStage.y)),
+                             fminf(-0.25f, fmaxf(-12.0f, sTabletopPlayerStage.z))};
+            sRigParams.anchor = sRigParams.anchor + (bounded - sTabletopPlayerStage);
+            sTabletopPlayerStage = bounded;
+            if (sTabletopGesture.playerValid) sTabletopGesture.expectedPlayerStage = sTabletopGesture.expectedPlayerStage + (bounded - was);
+            if (sTabletopGesture.pivotValid) sTabletopGesture.pivotStage = sTabletopGesture.pivotStage + (bounded - was);
+        } else {
+            sRigParams.anchor.x = fminf(4.0f, fmaxf(-4.0f, sRigParams.anchor.x));
+            sRigParams.anchor.y = fminf(2.0f, fmaxf(-3.0f, sRigParams.anchor.y));
+            sRigParams.anchor.z = fminf(-0.25f, fmaxf(-12.0f, sRigParams.anchor.z));
+        }
+    } else {
+        // Preserve the moving diorama's established bounds and behaviour.
+        sRigParams.anchor.x = fminf(4.0f, fmaxf(-4.0f, sRigParams.anchor.x));
+        sRigParams.anchor.y = fminf(2.0f, fmaxf(-3.0f, sRigParams.anchor.y));
+        sRigParams.anchor.z = fminf(-0.25f, fmaxf(-12.0f, sRigParams.anchor.z));
+    }
+    for (int h = 0; h < 2; h++) sTabletopGesture.lastHands[h] = hands[h];
+}
 bool highClocks() { return sHighClocks; }
 bool spaceWarp() { return sSpaceWarp; }
 // Only the diorama fills the eyes' images: a screen is a layer of its own,
@@ -1534,6 +1989,10 @@ void init() {
     sBlit[kBlitPlainProgram] = linkBlit(kBlitPlain);
     sBlit[kBlitCas1Program] = linkBlit(kBlitCas1);
     sBlit[kBlitCasScaledProgram] = linkBlit(kBlitCasScaled);
+    sTintSampleProgram = link(kBlitVs, kTintSampleFs);
+    sTintSampleScene = glGetUniformLocation(sTintSampleProgram, "uScene");
+    sTintSampleDepth = glGetUniformLocation(sTintSampleProgram, "uDepth");
+    sTintSampleSky = glGetUniformLocation(sTintSampleProgram, "uSky");
     sQuadProgram = link(kQuadVs, kQuadFs);
     sQuadTex = glGetUniformLocation(sQuadProgram, "uTex");
     sQuadMvp = glGetUniformLocation(sQuadProgram, "uMvp");
@@ -1597,6 +2056,16 @@ void beginFrame(const FrameInfo& frame) {
     if (r.update()) {
         sLastFrame = r.frameNumber();
     }
+    int recenterRequest = sRecenterDiorama.exchange(0);
+    if (recenterRequest == 2) {
+        // GameScene::start can run while the renderer still presents the
+        // previous level. Wait for its next recorded frame before latching
+        // the static world pose.
+        sRecenterAfterFrame = sLastFrame + 1;
+    } else if (recenterRequest == 1) {
+        sRecenterAfterFrame = sLastFrame ? sLastFrame : 1;
+    }
+    bool recenterNow = sRecenterAfterFrame && sLastFrame >= sRecenterAfterFrame;
     sUploadNs = port_host_time_ns() - frameStartNs;
     bool wantVr = r.hasFrame() && r.camera().valid && (r.camera().flags & PORT_GX_CAMERA_DIORAMA) && !sGiantScreen;
     // Presentation changes happen at the darkest point of a fade.
@@ -1618,19 +2087,106 @@ void beginFrame(const FrameInfo& frame) {
     updateSkipIndicator(dt);
     sVrMode = sShownVrMode && r.hasFrame() && r.camera().valid;
     sDioramaShown.store(sVrMode ? 1 : 0);
-    // The room around the screen (passthrough) fades in and out with the
-    // setting: round the giant screen, and round the screen the diorama
-    // gives way to (flights, cutscenes, menus).  The diorama fills the view
-    // itself.
-    float room = sPassthrough && sPassAvailable && !sShownVrMode ? 1.0f : 0.0f;
+    bool pauseMenuOpen = settingsMenuOpen();
+    if (pauseMenuOpen && !sPauseMenuWasOpen && sVrMode) {
+        capturePausePose(frame);
+    }
+    // Keep the captured pose through the panel's closing fade, then put the
+    // ordinary gameplay HUD back at its established stage-space position.
+    if (!pauseMenuOpen && !settingsShown()) sPausePoseActive = false;
+    sPauseMenuWasOpen = pauseMenuOpen;
+    // Passthrough stays behind both the virtual screens and the transparent
+    // tabletop diorama.
+    float room = sPassthrough && sPassAvailable ? 1.0f : 0.0f;
     sPassAmount = room > sPassAmount ? fminf(room, sPassAmount + dt / 0.3f) : fmaxf(room, sPassAmount - dt / 0.3f);
     if (sVrMode) {
+        xm::Quat handRotation{0, 0, 0, 1};
+        bool handPivotValid = false;
+        xm::Vec3 handPivotWorld{0, 0, 0};
+        {
+            std::lock_guard<std::mutex> lock(sGestureRotationLock);
+            handRotation = sGestureRotation;
+            handPivotValid = sGesturePivotValid;
+            handPivotWorld = sGesturePivotWorld;
+            sGestureRotation = {0, 0, 0, 1};
+            sGesturePivotValid = false;
+        }
+        bool alignMarioRequested = sAlignMarioDiorama.exchange(false);
+        bool alignMario = sRigParams.staticWorld && alignMarioRequested;
+        const gpu::CameraInfo& camera = r.camera();
+        bool hasMario = (camera.flags & PORT_GX_CAMERA_PLAYER) != 0;
+        bool applyRecenter = recenterNow && hasMario;
+        gpu::CameraInfo recenterCamera;
+        const gpu::CameraInfo* rigCamera = &camera;
+        if (applyRecenter) {
+            // Place the miniature from the player's current room position,
+            // not from the session origin. This remains correct after the
+            // player has walked elsewhere since starting the app.
+            xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
+            xm::Vec3 forward = xm::rotate(frame.eyes[0].orientation, {0, 0, -1}) + xm::rotate(frame.eyes[1].orientation, {0, 0, -1});
+            forward.y = 0.0f;
+            if (xm::length(forward) < 0.05f) forward = {0, 0, -1};
+            forward = xm::normalize(forward);
+            sRigParams.anchor = head + forward * sDioramaHomeDistance - xm::Vec3{0, 1, 0} * sDioramaHomeHeight;
+            sRigParams.scale = 0.1f / 500.0f;
+            sRig.valid = false;
+            sRecenterAfterFrame = 0;
+
+            // A pipe/zone transition can leave the game camera framing an
+            // event target even while Mario is valid. For this rig update,
+            // explicitly make the current Mario the pivot.
+            recenterCamera = camera;
+            recenterCamera.flags |= PORT_GX_CAMERA_CENTRE_PLAYER;
+            rigCamera = &recenterCamera;
+        }
+        bool hasHandRotation = fabsf(handRotation.w - 1.0f) > 1e-6f || fabsf(handRotation.x) > 1e-6f || fabsf(handRotation.y) > 1e-6f ||
+                               fabsf(handRotation.z) > 1e-6f;
+        if (sRigParams.staticWorld && sRig.valid && hasHandRotation && handPivotValid) {
+            // Keep the same physical point under the hands for the whole
+            // two-grip gesture. Mario may keep walking after the grip begins,
+            // but that must not make the rotation pivot chase him and jump.
+            xm::Vec3 pivotStage = worldToStage(sRig, sRigParams, handPivotWorld);
+            rotateRigInStage(sRig, handRotation);
+            xm::Vec3 movedPivot = worldToStage(sRig, sRigParams, handPivotWorld);
+            sRigParams.anchor = sRigParams.anchor + (pivotStage - movedPivot);
+        }
+        if (sRigParams.staticWorld && sRig.valid && hasMario && alignMario) {
+            xm::Vec3 mario{camera.player[0], camera.player[1], camera.player[2]};
+            xm::Vec3 marioStage = worldToStage(sRig, sRigParams, mario);
+            {
+                xm::Vec3 nextUp{camera.playerUp[0], camera.playerUp[1], camera.playerUp[2]};
+                if (xm::length(nextUp) > 0.5f) {
+                    nextUp = xm::normalize(nextUp);
+                    xm::Vec3 nextForward = xm::rotate(rotationBetween(sRig.up, nextUp), sRig.forward);
+                    nextForward = nextForward - nextUp * xm::dot(nextForward, nextUp);
+                    if (xm::length(nextForward) < 1e-3f) {
+                        nextForward = {camera.view[8] * -1.0f, camera.view[9] * -1.0f, camera.view[10] * -1.0f};
+                        nextForward = nextForward - nextUp * xm::dot(nextForward, nextUp);
+                    }
+                    sRig.up = nextUp;
+                    sRig.forward = xm::normalize(nextForward);
+                    sRig.recentUp = nextUp;
+                    port_log("tabletop: aligned static world around Mario");
+                }
+            }
+            // ALIGN MARIO is a one-shot operation and deliberately uses
+            // Mario's current position, unlike the frozen gesture pivot.
+            xm::Vec3 movedMario = worldToStage(sRig, sRigParams, mario);
+            sRigParams.anchor = sRigParams.anchor + (marioStage - movedMario);
+        }
         bool wasValid = sRig.valid;
         xm::Vec3 prevPivot = sRig.pivot;
+        sRig.turnBy = sGestureTurnBy;
+        sGestureTurnBy = 0.0f;
         if (smoothTurning()) {
-            sRig.turnBy = sSmoothTurnPush.load() * sSmoothTurnSpeed * 0.017453293f * dt;
+            sRig.turnBy += sSmoothTurnPush.load() * sSmoothTurnSpeed * 0.017453293f * dt;
         }
-        sStageFromView = updateRig(sRig, sRigParams, r.camera(), dt);
+        sStageFromView = updateRig(sRig, sRigParams, *rigCamera, dt);
+        if (applyRecenter) {
+            xm::Vec3 mario{camera.player[0], camera.player[1], camera.player[2]};
+            xm::Vec3 placed = worldToStage(sRig, sRigParams, mario);
+            port_log("tabletop: recentered on Mario at %.2f %.2f %.2f, widest view", placed.x, placed.y, placed.z);
+        }
         static const bool sRigLog = getenv("PETARI_RIGLOG") != nullptr;
         if (sRigLog && wasValid && (sRig.snapped || sRig.turnRate > 1.0f)) {
             const float* w = r.camera().watch;
@@ -1648,7 +2204,7 @@ void beginFrame(const FrameInfo& frame) {
         if (sRig.snapped && sFade <= 0.0f) {
             sFade = 1.0f;  // cut to black and fade back in
         }
-        publishCullView(frame);
+        publishCullView(frame, camera);
     } else {
         std::lock_guard<std::mutex> lock(sCullLock);
         sCullValid = false;
@@ -1678,6 +2234,14 @@ void beginFrame(const FrameInfo& frame) {
     for (int e = 0; e < 2; e++) {
         float f = sScale / swapchainScale();
         ensureTarget(sEye[e], (int)lroundf(frame.eyes[e].width * f), (int)lroundf(frame.eyes[e].height * f));
+        if (sPassthroughSky.load()) ensureTarget(sSky[e], 192, 192);
+    }
+    // The native passthrough tint only needs the sky's broad palette, not a
+    // visible image. A 32x32 sample refreshed twice a second is enough and
+    // is much cheaper than the optional sky-background pass above.
+    if (sPassthroughTint.load()) {
+        ensureTarget(sSkyTint, 32, 32);
+        ensureTarget(sTintProbe, 1, 1);
     }
     // SpaceWarp: this frame's view of the world, for its motion vectors.
     sMotionOn = frame.motion && sMotionW > 0;
@@ -1715,6 +2279,45 @@ void beginFrame(const FrameInfo& frame) {
     sRenderNs = port_host_time_ns() - frameStartNs;
 }
 
+void samplePassthroughTint(const gpu::EfbTarget& scene) {
+    glBindFramebuffer(GL_FRAMEBUFFER, sTintProbe.fbo);
+    glViewport(0, 0, 1, 1);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glUseProgram(sTintSampleProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, scene.color);
+    glUniform1i(sTintSampleScene, 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, scene.depth);
+    glUniform1i(sTintSampleDepth, 1);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, sSkyTint.color);
+    glUniform1i(sTintSampleSky, 2);
+    glBindVertexArray(sVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    unsigned char pixel[4];
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    float target[3] = {0.55f, 0.62f, 0.90f};  // a quiet space-blue fallback
+    float c[3] = {pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f};
+    float hi = fmaxf(c[0], fmaxf(c[1], c[2]));
+    float lo = fminf(c[0], fminf(c[1], c[2]));
+    if (hi > 0.025f && hi - lo > 0.018f) {
+        // Preserve the dominant hue but deliberately keep it saturated:
+        // blue and lava worlds should feel unmistakably different.
+        for (int k = 0; k < 3; k++) target[k] = 0.08f + 0.92f * c[k] / hi;
+    }
+    const float smooth = sPassthroughTintSampleFrame ? 0.40f : 1.0f;
+    sPassthroughTintR.store(sPassthroughTintR.load() + (target[0] - sPassthroughTintR.load()) * smooth);
+    sPassthroughTintG.store(sPassthroughTintG.load() + (target[1] - sPassthroughTintG.load()) * smooth);
+    sPassthroughTintB.store(sPassthroughTintB.load() + (target[2] - sPassthroughTintB.load()) * smooth);
+    sPassthroughTintSampleFrame = sLastFrame;
+}
+
 Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int height) {
     int64_t eyeStartNs = port_host_time_ns();
     sWipeDim = 0.0f;
@@ -1735,6 +2338,7 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         }
         gpu::EyeView ev;
         ev.index = eye;
+        ev.tabletop = sPassAmount > 0.001f;
         xm::Mat4 eyeFromView = ei.view * sStageFromView;
         toRowMajor(eyeFromView, ev.view);
         toRowMajor(ei.proj, ev.proj);
@@ -1746,7 +2350,30 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         ev.eyePos[1] = viewFromEye.at(1, 3);
         ev.eyePos[2] = viewFromEye.at(2, 3);
         ev.depthSnapshot = sMotionOn ? &sSnap[eye] : nullptr;
+        bool tintSky = ev.tabletop && sPassthroughSky.load() && sSky[eye].color;
+        bool sampleTint = eye == 0 && ev.tabletop && sPassthroughTint.load() && sSkyTint.color &&
+                          (!sPassthroughTintSampleFrame || sLastFrame >= sPassthroughTintSampleFrame + 30);
+        if (sampleTint) {
+            gpu::EyeView tintView = ev;
+            tintView.tabletop = false;
+            tintView.skyOnly = true;
+            tintView.depthSnapshot = nullptr;
+            tintView.focus[3] = 0.0f;
+            r.render(sSkyTint, &tintView, nullptr, gpu::HudMode::Skip);
+        }
+        if (tintSky) {
+            // Galaxy brackets its sky draws explicitly. Replay only those
+            // into a tiny target: this preserves the exact current world's
+            // colours without bringing the enclosing sky back as geometry.
+            gpu::EyeView skyView = ev;
+            skyView.tabletop = false;
+            skyView.skyOnly = true;
+            skyView.depthSnapshot = nullptr;
+            skyView.focus[3] = 0.0f;
+            r.render(sSky[eye], &skyView, nullptr, gpu::HudMode::Skip);
+        }
         r.render(sEye[eye], &ev, &sHud, eye == 0 ? gpu::HudMode::Target : gpu::HudMode::Skip);
+        if (sampleTint) samplePassthroughTint(sEye[eye]);
         if (eye == 0) {
             sHudFresh = true;
             sHudDraws = r.hudDrawCount();
@@ -1767,15 +2394,29 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         // FidelityFX CAS sharpens the diorama as it goes in (and scales it
         // when the sizes differ).
         bool sameSize = used.width == sEye[eye].width && used.height == sEye[eye].height;
-        const BlitProgram& blit = sBlit[!sSharpen ? kBlitPlainProgram : sameSize ? kBlitCas1Program : kBlitCasScaledProgram];
+        // CAS samples across transparent edges and makes dark halos.  Keep
+        // the MR cutout clean; Meta Super Resolution can still sharpen the
+        // compositor layer.
+        bool tabletop = ev.tabletop;
+        const BlitProgram& blit = sBlit[tabletop || !sSharpen ? kBlitPlainProgram : sameSize ? kBlitCas1Program : kBlitCasScaledProgram];
         glUseProgram(blit.program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, sEye[eye].color);
         glBindSampler(0, 0);
         glUniform1i(blit.tex, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, sEye[eye].depth);
+        glBindSampler(1, 0);
+        glUniform1i(blit.depth, 1);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, tintSky ? sSky[eye].color : sEye[eye].color);
+        glBindSampler(2, 0);
+        glUniform1i(blit.sky, 2);
+        glUniform1f(blit.tabletop, tabletop ? 1.0f : 0.0f);
+        glUniform1f(blit.skyTint, tintSky ? sPassthroughSkyStrength.load() : 0.0f);
         glUniform1f(blit.brightness, (1.0f - sFade) * (1.0f - sSkipDim));
         glUniform1f(blit.vignette, sVignette);
-        if (sSharpen) {
+        if (sSharpen && !tabletop) {
             glUniform1f(blit.casPeak, -1.0f / (8.0f + (5.0f - 8.0f) * sSharpness));
             glUniform2f(blit.casScale, (float)sEye[eye].width / used.width, (float)sEye[eye].height / used.height);
         }
@@ -1826,7 +2467,7 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         glBindVertexArray(sVao);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         if (!sUiLayers) {
-            drawPanel(sHud, viewProj * panelModel(kHudCenter, kHudWidth, (float)sHud.width / sHud.height), false);
+            drawPanel(sHud, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), false);
         }
     } else {
         if (r.hasFrame() && sStereoFrame) {
@@ -1948,7 +2589,8 @@ void renderMotion(int eye, const FrameInfo& frame, GLuint motionTex, GLuint dept
         // The HUD panel, where it covers the view, stays in the room (unless
         // it is a compositor layer of its own).
         if (!sUiLayers) {
-            motionQuad(sHud.color, viewProj * panelModel(kHudCenter, kHudWidth, (float)sHud.width / sHud.height), 0.3f, still, 0.5f);
+            motionQuad(sHud.color, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), 0.3f, still,
+                       0.5f);
         }
     } else {
         // No scene depth: the virtual screen in the room, or (a frame the
@@ -2103,8 +2745,11 @@ bool pointerFromRayImpl(xm::Vec3 origin, xm::Vec3 dir, float* x, float* y) {
         return true;
     }
     if (sVrMode) {
-        sAimLength = panelDistance(origin, dir, kHudCenter);
-        return rayPanel(origin, dir, kHudCenter, kHudWidth, (float)sHud.width / sHud.height, x, y);
+        xm::Vec3 center = hudCenter();
+        sAimLength = panelDistance(origin, dir, center, sPausePoseActive ? sPauseHudNormal : xm::Vec3{0, 0, 1});
+        return sPausePoseActive
+                   ? rayPanel(origin, dir, center, sPauseHudRight, sPauseHudUp, sPauseHudNormal, kHudWidth, (float)sHud.width / sHud.height, x, y)
+                   : rayPanel(origin, dir, center, kHudWidth, (float)sHud.width / sHud.height, x, y);
     }
     sAimLength = panelDistance(origin, dir, screenCenter());
     return rayPanel(origin, dir, screenCenter(), screenWidth(), (float)sFlat.width / sFlat.height, x, y);
@@ -2141,7 +2786,8 @@ UiLayer uiLayer(int which) {
         // area on every refresh, drawn or not.
         l.visible = sUiLayers && sVrMode && sHudDraws > 0 && overlayBrightness() > 0.001f;
         l.changed = sHudFresh;
-        l.position = kHudCenter;
+        l.position = hudCenter();
+        l.orientation = hudOrientation();
         l.width = kHudWidth;
         l.height = kHudWidth * (float)sHud.height / (float)sHud.width;
         return l;

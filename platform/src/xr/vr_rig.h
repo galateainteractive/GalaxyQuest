@@ -18,8 +18,8 @@
 namespace vr {
 
 struct RigParams {
-    float scale = 1.0f / 500.0f;             // metres per game unit
-    xm::Vec3 anchor = {0.0f, -0.8f, -1.5f};  // stage position of the watched point
+    float scale = 0.1f / 500.0f;             // metres per game unit; start fully zoomed out
+    xm::Vec3 anchor = {0.0f, -0.8f, -1.2f};  // stage position of the watched point
     float posHalfLife = 0.12f;               // seconds
     float rotHalfLife = 0.35f;               // seconds
     float snapDistance = 3000.0f;            // game units: jump instead of glide
@@ -29,6 +29,7 @@ struct RigParams {
     float maxUpLag = 1.75f;                  // radians (100 deg): the up trailing further snaps behind a blink
     float maxCatchUpRate = 2.0f;             // radians per second the up turns at most while catching up
     bool turnWithCamera = false;             // the old way: the yaw follows the game camera, smoothed
+    bool staticWorld = false;                // do not follow Mario or his changing gravity
     float jumpDeadZone = 350.0f;             // game units Mario rises off the ground before the world follows
     float landingHalfLife = 0.25f;           // seconds: back on Mario after landing
 };
@@ -61,9 +62,14 @@ struct RigState {
 // stage-from-view (the game's view space to the player's space, metres).
 xm::Mat4 updateRig(RigState& rig, const RigParams& params, const gpu::CameraInfo& cam, float dt);
 
-// Stage-space point / direction -> game world, for the rig's current state.
+// Stage-space point / direction <-> game world, for the rig's current state.
 xm::Vec3 stageToWorld(const RigState& rig, const RigParams& params, xm::Vec3 p);
 xm::Vec3 stageDirToWorld(const RigState& rig, xm::Vec3 d);
+xm::Vec3 worldToStage(const RigState& rig, const RigParams& params, xm::Vec3 p);
+
+// Rotates the presented world by q in stage space. Used only by the static
+// diorama's two-hand physical-object gesture.
+void rotateRigInStage(RigState& rig, xm::Quat q);
 
 // Row-major copy for gpu::EyeView.
 void toRowMajor(const xm::Mat4& m, float out[16]);

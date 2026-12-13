@@ -12,6 +12,13 @@
 
 **Play Super Mario Galaxy in virtual reality, natively on Meta Quest 2, 3 and 3S.**
 
+> The `codex/tabletop-mr` branch contains the experimental mixed-reality
+> tabletop build developed for Quest 3 and Quest 3S. It installs beside the
+> upstream app and adds room-scale manipulation, static-world controls, level
+> selection, headset-relative spatial audio and passthrough colour treatments.
+> See [the Tabletop MR notes](docs/TABLETOP_MR.md) for its controls, settings
+> and installation details.
+
 Mario's universe becomes a living diorama in front of you: planets float at
 arm's length, you lean in to look around them, and you aim at star bits with
 your own hand. If you prefer the original camera, the whole game also plays

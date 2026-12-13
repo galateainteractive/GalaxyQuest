@@ -20,7 +20,7 @@ if [ "$1" = "--clear" ]; then
 fi
 
 mkdir -p out
-FILES=/sdcard/Android/data/com.galaxy.quest/files
+FILES=/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files
 $ADB pull $FILES/petari_log.txt out/petari_log.txt > /dev/null 2>&1
 $ADB pull $FILES/petari_log.txt.prev out/petari_log_prev.txt > /dev/null 2>&1
 {

@@ -38,6 +38,7 @@ extern "C" void port_boot(const char* dataRoot, const char* saveRoot);
 extern "C" void port_mem_set_reserved_window(uintptr_t base, size_t size);
 extern "C" void port_headless_write_png(const char* path, const unsigned char* rgba, int w, int h);
 extern "C" int port_vr_diorama(void);  // the diorama is on show (vr_game.cpp)
+extern "C" int port_vr_passthrough_tint(float* rgb, float* strength);
 
 namespace {
 
@@ -98,6 +99,7 @@ struct App {
     uint32_t dpad = 0;              // D-pad direction held by the right stick
     bool dpadTurned = false;        // that flick was a snap turn of the diorama, not the D-pad
     bool aimTracked = true;         // the right controller's aim pose is known
+    bool tabletopGrabbed[2] = {};   // grip hysteresis while moving the MR tabletop
     int lastRumble = 0;
     bool hasRefreshRate = false;
     bool hasTouchPlus = false;
@@ -173,15 +175,24 @@ struct App {
     // passthrough (XR_FB_passthrough) as a layer under the eye layer, made
     // when the setting first asks for it and paused while it does not.
     bool hasPassthrough = false;
+    bool hasPassthroughColorLut = false;
     XrPassthroughFB passthrough = XR_NULL_HANDLE;
     XrPassthroughLayerFB passthroughLayer = XR_NULL_HANDLE;
+    XrPassthroughColorLutMETA passthroughColorLut = XR_NULL_HANDLE;
     bool passthroughRunning = false;
+    bool passthroughTintApplied = false;
+    float passthroughTintRgb[3] = {-1.0f, -1.0f, -1.0f};
+    float passthroughTintStrength = -1.0f;
+    uint32_t passthroughColorLutResolution = 0;
     PFN_xrCreatePassthroughFB xrCreatePassthroughFB = nullptr;
     PFN_xrPassthroughStartFB xrPassthroughStartFB = nullptr;
     PFN_xrPassthroughPauseFB xrPassthroughPauseFB = nullptr;
     PFN_xrCreatePassthroughLayerFB xrCreatePassthroughLayerFB = nullptr;
     PFN_xrPassthroughLayerResumeFB xrPassthroughLayerResumeFB = nullptr;
     PFN_xrPassthroughLayerPauseFB xrPassthroughLayerPauseFB = nullptr;
+    PFN_xrPassthroughLayerSetStyleFB xrPassthroughLayerSetStyleFB = nullptr;
+    PFN_xrCreatePassthroughColorLutMETA xrCreatePassthroughColorLutMETA = nullptr;
+    PFN_xrUpdatePassthroughColorLutMETA xrUpdatePassthroughColorLutMETA = nullptr;
 };
 
 App gApp;
@@ -306,6 +317,10 @@ void initInstance(App& a) {
     if (a.hasPassthrough) {
         enable.push_back(XR_FB_PASSTHROUGH_EXTENSION_NAME);
     }
+    a.hasPassthroughColorLut = a.hasPassthrough && hasExtension(exts, XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME);
+    if (a.hasPassthroughColorLut) {
+        enable.push_back(XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME);
+    }
     std::string names;
     for (const auto& e : exts) {
         names += ' ';
@@ -321,7 +336,7 @@ void initInstance(App& a) {
 
     XrInstanceCreateInfo ci{XR_TYPE_INSTANCE_CREATE_INFO};
     ci.next = &androidInfo;
-    strcpy(ci.applicationInfo.applicationName, "GalaxyQuest");
+    strcpy(ci.applicationInfo.applicationName, "GalaxyQuest Tabletop MR");
     ci.applicationInfo.applicationVersion = 1;
     strcpy(ci.applicationInfo.engineName, "Petari");
     ci.applicationInfo.engineVersion = 1;
@@ -344,12 +359,25 @@ void initInstance(App& a) {
         passProps.next = props.next;
         props.next = &passProps;
     }
+    XrSystemPassthroughColorLutPropertiesMETA lutProps{XR_TYPE_SYSTEM_PASSTHROUGH_COLOR_LUT_PROPERTIES_META};
+    if (a.hasPassthroughColorLut) {
+        lutProps.next = props.next;
+        props.next = &lutProps;
+    }
     XR_CHECK(xrGetSystemProperties(a.instance, a.system, &props));
     if (a.hasPassthrough) {
         a.hasPassthrough = (passProps.capabilities & XR_PASSTHROUGH_CAPABILITY_BIT_FB) != 0;
         port_log("XR passthrough: %s (capabilities 0x%x)", a.hasPassthrough ? "available" : "not on this headset", (unsigned)passProps.capabilities);
     } else {
         port_log("XR passthrough: no extension");
+    }
+    if (a.hasPassthroughColorLut) {
+        a.hasPassthroughColorLut = a.hasPassthrough && lutProps.maxColorLutResolution >= 2;
+        uint32_t resolution = 8;
+        while (resolution > lutProps.maxColorLutResolution) resolution >>= 1;
+        a.passthroughColorLutResolution = a.hasPassthroughColorLut ? resolution : 0;
+        port_log("XR passthrough color LUT: %s (max %u, using %u)", a.hasPassthroughColorLut ? "available" : "not available",
+                 lutProps.maxColorLutResolution, a.passthroughColorLutResolution);
     }
     port_log("XR system: %s (touch plus ext: %d, refresh ext: %d, performance settings ext: %d)", props.systemName, a.hasTouchPlus, a.hasRefreshRate,
              a.hasPerfSettings);
@@ -385,8 +413,15 @@ void initInstance(App& a) {
         xrGetInstanceProcAddr(a.instance, "xrCreatePassthroughLayerFB", (PFN_xrVoidFunction*)&a.xrCreatePassthroughLayerFB);
         xrGetInstanceProcAddr(a.instance, "xrPassthroughLayerResumeFB", (PFN_xrVoidFunction*)&a.xrPassthroughLayerResumeFB);
         xrGetInstanceProcAddr(a.instance, "xrPassthroughLayerPauseFB", (PFN_xrVoidFunction*)&a.xrPassthroughLayerPauseFB);
+        xrGetInstanceProcAddr(a.instance, "xrPassthroughLayerSetStyleFB", (PFN_xrVoidFunction*)&a.xrPassthroughLayerSetStyleFB);
         a.hasPassthrough = a.xrCreatePassthroughFB && a.xrPassthroughStartFB && a.xrPassthroughPauseFB && a.xrCreatePassthroughLayerFB &&
                            a.xrPassthroughLayerResumeFB && a.xrPassthroughLayerPauseFB;
+    }
+    if (a.hasPassthroughColorLut) {
+        xrGetInstanceProcAddr(a.instance, "xrCreatePassthroughColorLutMETA", (PFN_xrVoidFunction*)&a.xrCreatePassthroughColorLutMETA);
+        xrGetInstanceProcAddr(a.instance, "xrUpdatePassthroughColorLutMETA", (PFN_xrVoidFunction*)&a.xrUpdatePassthroughColorLutMETA);
+        a.hasPassthroughColorLut = a.hasPassthrough && a.xrPassthroughLayerSetStyleFB && a.xrCreatePassthroughColorLutMETA &&
+                                   a.xrUpdatePassthroughColorLutMETA;
     }
     vr::setPassthroughAvailable(a.hasPassthrough);
     if (a.hasPerfMetrics) {
@@ -448,15 +483,96 @@ void requestRefreshRate(App& a) {
 // The headset's passthrough runs while the passthrough setting wants the
 // room shown (and until the room has faded out again).  Meta's docs: a
 // paused layer is not submitted, and pausing is how to hide one.
+void makePassthroughTintLut(const float rgb[3], uint32_t resolution, std::vector<uint8_t>& data) {
+    data.resize((size_t)resolution * resolution * resolution * 3);
+    size_t at = 0;
+    for (uint32_t b = 0; b < resolution; b++) {
+        for (uint32_t g = 0; g < resolution; g++) {
+            for (uint32_t r = 0; r < resolution; r++) {
+                float inR = (float)r / (resolution - 1);
+                float inG = (float)g / (resolution - 1);
+                float inB = (float)b / (resolution - 1);
+                // A coloured monochrome image blended with the original by
+                // the runtime: detail and exposure stay photographic while
+                // the world's sky supplies the mood.
+                float luma = 0.2126f * inR + 0.7152f * inG + 0.0722f * inB;
+                for (int c = 0; c < 3; c++) {
+                    float mapped = luma * (0.10f + 1.35f * rgb[c]);
+                    data[at++] = (uint8_t)lroundf(fminf(1.0f, fmaxf(0.0f, mapped)) * 255.0f);
+                }
+            }
+        }
+    }
+}
+
+void updatePassthroughTint(App& a) {
+    if (!a.hasPassthroughColorLut || a.passthroughLayer == XR_NULL_HANDLE) return;
+    float rgb[3], strength = 0.0f;
+    bool wanted = port_vr_passthrough_tint(rgb, &strength) != 0;
+    strength = fminf(1.0f, fmaxf(0.0f, strength));
+    if (!wanted) {
+        if (!a.passthroughTintApplied) return;
+        XrPassthroughStyleFB style{XR_TYPE_PASSTHROUGH_STYLE_FB};
+        style.textureOpacityFactor = 1.0f;
+        XrResult r = a.xrPassthroughLayerSetStyleFB(a.passthroughLayer, &style);
+        port_log("XR passthrough tint: off (%d)", (int)r);
+        if (XR_SUCCEEDED(r)) a.passthroughTintApplied = false;
+        return;
+    }
+
+    bool colorChanged = a.passthroughColorLut == XR_NULL_HANDLE;
+    for (int c = 0; c < 3; c++) colorChanged |= fabsf(rgb[c] - a.passthroughTintRgb[c]) > 0.015f;
+    bool strengthChanged = fabsf(strength - a.passthroughTintStrength) > 0.005f;
+    if (a.passthroughTintApplied && !colorChanged && !strengthChanged) return;
+
+    std::vector<uint8_t> data;
+    if (colorChanged) makePassthroughTintLut(rgb, a.passthroughColorLutResolution, data);
+    if (a.passthroughColorLut == XR_NULL_HANDLE) {
+        XrPassthroughColorLutCreateInfoMETA ci{XR_TYPE_PASSTHROUGH_COLOR_LUT_CREATE_INFO_META};
+        ci.channels = XR_PASSTHROUGH_COLOR_LUT_CHANNELS_RGB_META;
+        ci.resolution = a.passthroughColorLutResolution;
+        ci.data.bufferSize = (uint32_t)data.size();
+        ci.data.buffer = data.data();
+        XrResult r = a.xrCreatePassthroughColorLutMETA(a.passthrough, &ci, &a.passthroughColorLut);
+        port_log("XR passthrough tint: LUT created (%d, %u^3)", (int)r, a.passthroughColorLutResolution);
+        if (XR_FAILED(r)) {
+            a.hasPassthroughColorLut = false;
+            return;
+        }
+    } else if (colorChanged) {
+        XrPassthroughColorLutUpdateInfoMETA ui{XR_TYPE_PASSTHROUGH_COLOR_LUT_UPDATE_INFO_META};
+        ui.data.bufferSize = (uint32_t)data.size();
+        ui.data.buffer = data.data();
+        XrResult r = a.xrUpdatePassthroughColorLutMETA(a.passthroughColorLut, &ui);
+        if (XR_FAILED(r)) {
+            port_log("XR passthrough tint: LUT update failed (%d)", (int)r);
+            return;
+        }
+    }
+
+    XrPassthroughColorMapLutMETA map{XR_TYPE_PASSTHROUGH_COLOR_MAP_LUT_META};
+    map.colorLut = a.passthroughColorLut;
+    map.weight = strength;
+    XrPassthroughStyleFB style{XR_TYPE_PASSTHROUGH_STYLE_FB};
+    style.next = &map;
+    style.textureOpacityFactor = 1.0f;
+    XrResult r = a.xrPassthroughLayerSetStyleFB(a.passthroughLayer, &style);
+    if (XR_SUCCEEDED(r)) {
+        memcpy(a.passthroughTintRgb, rgb, sizeof(rgb));
+        a.passthroughTintStrength = strength;
+        a.passthroughTintApplied = true;
+        port_log("XR passthrough tint: rgb %.2f %.2f %.2f, strength %.2f", rgb[0], rgb[1], rgb[2], strength);
+    } else {
+        port_log("XR passthrough tint: style failed (%d)", (int)r);
+    }
+}
+
 void updatePassthrough(App& a) {
     if (!a.hasPassthrough) {
         return;
     }
     bool want = vr::passthroughWanted() || vr::passthroughShown() > 0.0f;
-    if (want == a.passthroughRunning) {
-        return;
-    }
-    if (want) {
+    if (want && !a.passthroughRunning) {
         if (a.passthrough == XR_NULL_HANDLE) {
             XrPassthroughCreateInfoFB ci{XR_TYPE_PASSTHROUGH_CREATE_INFO_FB};
             XrResult r = a.xrCreatePassthroughFB(a.session, &ci, &a.passthrough);
@@ -479,12 +595,13 @@ void updatePassthrough(App& a) {
             vr::setPassthroughAvailable(false);
             return;
         }
-    } else {
+    } else if (!want && a.passthroughRunning) {
         XrResult rl = a.xrPassthroughLayerPauseFB(a.passthroughLayer);
         XrResult r = a.xrPassthroughPauseFB(a.passthrough);
         port_log("XR passthrough: paused (%d, %d)", (int)r, (int)rl);
     }
     a.passthroughRunning = want;
+    if (a.passthroughRunning) updatePassthroughTint(a);
 }
 
 XrAction makeAction(App& a, const char* name, XrActionType type, bool bothHands) {
@@ -832,6 +949,24 @@ void updateInput(App& a, XrTime time) {
     XrVector2f move = getVec2(a, a.moveAction);
     pad.stickX = move.x;
     pad.stickY = move.y;
+    float grip[2] = {getFloat(a, a.gripAction, a.handPath[0]), getFloat(a, a.gripAction, a.handPath[1])};
+    xm::Vec3 tabletopHands[2]{};
+    uint32_t tabletopMask = 0;
+    if (vr::tabletopActive()) {
+        constexpr XrSpaceLocationFlags positionValid = XR_SPACE_LOCATION_POSITION_VALID_BIT;
+        for (int h = 0; h < 2; h++) {
+            a.tabletopGrabbed[h] = a.tabletopGrabbed[h] ? grip[h] > 0.55f : grip[h] > 0.75f;
+            XrSpaceLocation hand{XR_TYPE_SPACE_LOCATION};
+            if (XR_SUCCEEDED(xrLocateSpace(a.aimSpace[h], a.appSpace, time, &hand)) &&
+                (hand.locationFlags & positionValid) && a.tabletopGrabbed[h]) {
+                tabletopHands[h] = {hand.pose.position.x, hand.pose.position.y, hand.pose.position.z};
+                tabletopMask |= 1u << h;
+            }
+        }
+    } else {
+        a.tabletopGrabbed[0] = a.tabletopGrabbed[1] = false;
+    }
+    vr::updateTabletopGesture(tabletopMask, tabletopHands);
     // Button layout (see docs/CONTROLS.md):
     //   A = jump, right trigger = shoot star bits (B), B, Y or controller shake = spin,
     //   left trigger = crouch (Z), left grip = camera centre (C), menu = pause (+),
@@ -839,7 +974,7 @@ void updateInput(App& a, XrTime time) {
     if (getBool(a, a.aAction)) pad.buttons |= W_A;
     if (getFloat(a, a.triggerAction, a.handPath[1]) > 0.5f) pad.buttons |= W_B;
     if (getFloat(a, a.triggerAction, a.handPath[0]) > 0.5f) pad.buttons |= W_Z;
-    if (getFloat(a, a.gripAction, a.handPath[0]) > 0.6f) pad.buttons |= W_C;
+    if (grip[0] > 0.6f && !(tabletopMask & 1u)) pad.buttons |= W_C;
     // Menu and X are + and -; a press of either also asks for the pause
     // menu (port_input_set), which the game opens at once or as soon as it
     // allows it: on the Wii + or - had to be held for 12 frames, with no A,
@@ -894,6 +1029,7 @@ void updateInput(App& a, XrTime time) {
         spinFrames = 6;
     }
     for (int h = 0; h < 2; h++) {
+        if (tabletopMask & (1u << h)) continue;
         XrSpaceVelocity vel{XR_TYPE_SPACE_VELOCITY};
         XrSpaceLocation vloc{XR_TYPE_SPACE_LOCATION};
         vloc.next = &vel;
@@ -1839,7 +1975,8 @@ void requestAllFilesAccess(App& a) {
     jmethodID getPackageName = env->GetMethodID(actCls, "getPackageName", "()Ljava/lang/String;");
     jstring pkg = (jstring)env->CallObjectMethod(activity, getPackageName);
     const char* pkgName = pkg ? env->GetStringUTFChars(pkg, nullptr) : nullptr;
-    std::string uriText = std::string("package:") + (pkgName ? pkgName : "com.galaxy.quest");
+    std::string uriText = std::string("package:") +
+                          (pkgName ? pkgName : "com.galateainteractive.galaxyquest.tabletopmr");
     if (pkgName) env->ReleaseStringUTFChars(pkg, pkgName);
     jclass uriCls = env->FindClass("android/net/Uri");
     jmethodID parse = env->GetStaticMethodID(uriCls, "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
@@ -1865,6 +2002,29 @@ void requestAllFilesAccess(App& a) {
     port_log("setup: all files access settings %s", ok ? "opened" : "could not be opened");
 }
 
+void requestAudioFocus(App& a) {
+    JNIEnv* env = jniEnv(a);
+    if (!env) return;
+    jobject activity = a.android->activity->clazz;
+    jclass activityCls = env->GetObjectClass(activity);
+    jmethodID getService = env->GetMethodID(activityCls, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;");
+    jstring audioName = env->NewStringUTF("audio");
+    jobject manager = getService ? env->CallObjectMethod(activity, getService, audioName) : nullptr;
+    jclass managerCls = manager ? env->GetObjectClass(manager) : nullptr;
+    jmethodID request = managerCls ? env->GetMethodID(managerCls, "requestAudioFocus", "(Landroid/media/AudioManager$OnAudioFocusChangeListener;II)I") : nullptr;
+    // STREAM_MUSIC = 3, AUDIOFOCUS_GAIN = 1, AUDIOFOCUS_REQUEST_GRANTED = 1.
+    jint result = request ? env->CallIntMethod(manager, request, nullptr, 3, 1) : 0;
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        result = 0;
+    }
+    port_log("audio: focus %s", result == 1 ? "granted" : "not granted");
+    if (managerCls) env->DeleteLocalRef(managerCls);
+    if (manager) env->DeleteLocalRef(manager);
+    if (audioName) env->DeleteLocalRef(audioName);
+    if (activityCls) env->DeleteLocalRef(activityCls);
+}
+
 void bootGame(const std::string& dataRoot) {
     port_log("game files: %s", dataRoot.c_str());
     gBooted = true;
@@ -1872,10 +2032,11 @@ void bootGame(const std::string& dataRoot) {
 }
 
 void onAppCmd(android_app* app, int32_t cmd) {
-    (void)app;
     switch (cmd) {
     case APP_CMD_RESUME:
         port_log("APP_CMD_RESUME");
+        requestAudioFocus(gApp);
+        port_audio_resume();
         break;
     case APP_CMD_PAUSE:
         port_log("APP_CMD_PAUSE");
@@ -1899,7 +2060,9 @@ extern "C" __attribute__((visibility("default"))) void port_android_main(android
 
     // Cooked game data is pushed to the app's external files dir; saves go to
     // internal storage.
-    std::string ext = app->activity->externalDataPath ? app->activity->externalDataPath : "/sdcard/Android/data/com.galaxy.quest/files";
+    std::string ext = app->activity->externalDataPath
+                          ? app->activity->externalDataPath
+                          : "/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files";
     std::string saveRoot = std::string(app->activity->internalDataPath) + "/nand";
     mkdir(saveRoot.c_str(), 0770);
 

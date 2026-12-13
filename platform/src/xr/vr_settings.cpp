@@ -1,6 +1,7 @@
 // The VR settings panel: a small panel beside the game's pause menu, drawn by
 // the VR layer and worked with the pointer (aim the right controller, press
-// A or the trigger).  It holds the settings of petari_vr.ini, on four tabs:
+// A or the trigger).  It holds the settings of petari_vr.ini, plus a level
+// selector, on five tabs:
 // the giant screen (its distance and tilt, the room around it, its
 // stereoscopic 3D), the diorama (where Mario stands, the view's tilt, how
 // the world follows him), the picture
@@ -49,6 +50,7 @@ using ui::rgb;
 // ---------------------------------------------------------------------------
 enum Kind {
     kSwitch,   // on / off
+    kAction,   // a wide one-shot button
     kStepper,  // - value +
     kSlider,   // - track +, the value above (two rows high)
 };
@@ -84,6 +86,7 @@ bool passthroughUsable() { return vr::passthroughAvailable(); }
 bool sharpenOn() { return setting("sharpening"); }
 bool smoothTurnOn() { return setting("smooth_turn"); }
 bool snapTurnOn() { return !setting("smooth_turn"); }
+bool staticDioramaOn() { return setting("static_diorama"); }
 bool severalLanguages() { return port_language_count() > 1; }
 
 void hintScreenOnly(char* out, size_t size, const char* hint) { snprintf(out, size, "%s", giantOn() ? hint : "Only on the giant screen"); }
@@ -91,7 +94,7 @@ void hintPassthrough(char* out, size_t size) {
     if (!vr::passthroughAvailable()) {
         snprintf(out, size, "Not available on this headset");
     } else {
-        snprintf(out, size, "%s", giantOn() ? "Your room around the screen" : "Round the screen of flights and cutscenes");
+        snprintf(out, size, "%s", giantOn() ? "Your room around the screen" : "Transparent tabletop in your room");
     }
 }
 // Off the giant screen, the screen is the one the diorama gives way to.
@@ -167,6 +170,48 @@ void marginText(float value, char* out, size_t size) {
     }
 }
 
+int sLevelStage = 1;  // Good Egg is the useful first tabletop test.
+int sLevelScenario = 1;
+
+float levelStageGet() { return (float)sLevelStage; }
+void levelStageSet(float value) {
+    int count = port_stage_count();
+    sLevelStage = (int)lroundf(value);
+    if (sLevelStage < 0) sLevelStage = 0;
+    if (sLevelStage >= count) sLevelStage = count - 1;
+    int scenarios = port_stage_scenario_count(sLevelStage);
+    if (sLevelScenario > scenarios) sLevelScenario = scenarios;
+}
+void levelStageText(float value, char* out, size_t size) {
+    snprintf(out, size, "%s", port_stage_label((int)lroundf(value)));
+}
+float levelScenarioGet() { return (float)sLevelScenario; }
+void levelScenarioSet(float value) {
+    int scenario = (int)lroundf(value);
+    int count = port_stage_scenario_count(sLevelStage);
+    sLevelScenario = scenario < 1 ? 1 : scenario > count ? count : scenario;
+}
+void levelScenarioText(float value, char* out, size_t size) {
+    snprintf(out, size, "Star %d / %d", (int)lroundf(value), port_stage_scenario_count(sLevelStage));
+}
+float levelLoadGet() { return 0.0f; }
+void levelLoadSet(float value) {
+    if (value > 0.5f) port_stage_request(sLevelStage, sLevelScenario);
+}
+void levelLoadText(float, char* out, size_t size) { snprintf(out, size, "GO"); }
+
+float recenterGet() { return 0.0f; }
+void recenterSet(float value) {
+    if (value > 0.5f) vr::recenterDiorama();
+}
+void recenterText(float, char* out, size_t size) { snprintf(out, size, "RECENTER"); }
+
+float alignMarioGet() { return 0.0f; }
+void alignMarioSet(float value) {
+    if (value > 0.5f) vr::alignMarioDiorama();
+}
+void alignMarioText(float, char* out, size_t size) { snprintf(out, size, "ALIGN MARIO"); }
+
 void tiltText(float value, char* out, size_t size) {
     if (fabsf(value) < 0.5f) {
         snprintf(out, size, "Off");
@@ -186,10 +231,20 @@ const Item kScreenItems[] = {
     {"stereo_resolution", "3D resolution", "Size of each eye's picture", kStepper, 0.5f, 1.0f, 0.05f, "%.2f", stereoOn},
 };
 const Item kDioramaItems[] = {
-    {"diorama_distance", "Diorama distance", nullptr, kSlider, 0.6f, 4.0f, 0.1f, "%.1f m", nullptr, hintDiorama},
+    {"diorama_distance", "Diorama distance", nullptr, kSlider, 0.6f, 10.0f, 0.2f, "%.1f m", nullptr, hintDiorama},
     {"diorama_height", "Height", "Mario below your eyes", kStepper, 0.0f, 1.6f, 0.05f, "%.2f m"},
     {"diorama_tilt", "View tilt", nullptr, kStepper, -20.0f, 90.0f, 5.0f, nullptr, nullptr, hintDioramaTilt, nullptr, tiltText},
-    {"diorama_scale", "World size", "1.0 is the usual size", kStepper, 0.5f, 3.0f, 0.1f, "%.1f"},
+    {"diorama_scale", "World size", "0.1 is tiny; 1.0 is the usual size", kStepper, 0.1f, 3.0f, 0.1f, "%.1f"},
+    {"passthrough_sky", "Sky background", "Show this world's real sky behind the diorama", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
+    {"passthrough_tint", "Room color tint", "Keep the real room; borrow this world's sky color", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
+    {"static_diorama", "Static diorama", "Fixed world; two grips can turn it in 3D", kSwitch},
+    {"diorama_align_mario", "Align static world", "Turn around Mario until he stands upright", kAction, 0, 0, 0, nullptr, staticDioramaOn, nullptr,
+     nullptr, alignMarioText, alignMarioGet, alignMarioSet},
+    {"diorama_recenter", "Recenter diorama", "Mario in front at the widest view", kAction, 0, 0, 0, nullptr, nullptr, nullptr, nullptr,
+     recenterText, recenterGet, recenterSet},
+};
+const Item kMotionItems[] = {
+    {"spatial_audio", "Spatial game audio", "Mario and world sounds follow the headset", kSwitch},
     {"follow_smoothing", "Follow smoothing", "How gently the world follows Mario", kStepper, 0.0f, 0.5f, 0.02f, "%.2f s"},
     {"turn_smoothing", "Turn smoothing", "How gently it turns with gravity", kStepper, 0.0f, 1.5f, 0.05f, "%.2f s"},
     {"vignette", "Turn vignette", "Darker edges while the world turns", kStepper, 0.0f, 1.0f, 0.1f, "%.1f"},
@@ -219,6 +274,14 @@ const Item kGameItems[] = {
      spinStrengthText},
     {"skip_hold", "Hold A to skip", "Cutscenes and dialogues", kStepper, 0.0f, 3.0f, 0.25f, nullptr, nullptr, nullptr, nullptr, skipText},
 };
+const Item kLevelItems[] = {
+    {"level_stage", "Galaxy", "Choose a destination", kStepper, 0.0f, 44.0f, 1.0f, nullptr, nullptr, nullptr, nullptr, levelStageText,
+     levelStageGet, levelStageSet},
+    {"level_scenario", "Mission", "Each star is a different scenario", kStepper, 1.0f, 7.0f, 1.0f, nullptr, nullptr, nullptr, nullptr,
+     levelScenarioText, levelScenarioGet, levelScenarioSet},
+    {"level_load", "Load selected level", "GO closes the menu and enters it", kAction, 0, 0, 0, nullptr, nullptr, nullptr, nullptr,
+     levelLoadText, levelLoadGet, levelLoadSet},
+};
 
 struct Tab {
     const char* name;
@@ -228,11 +291,14 @@ struct Tab {
 const int kMaxItems = 9;  // on a tab
 #define TAB(name, items) {name, items, (int)(sizeof(items) / sizeof(items[0]))}
 #define FITS(items) static_assert(sizeof(items) / sizeof(items[0]) <= kMaxItems, "too many settings on a tab")
-const Tab kTabs[] = {TAB("Screen", kScreenItems), TAB("Diorama", kDioramaItems), TAB("Picture", kPictureItems), TAB("Game", kGameItems)};
+const Tab kTabs[] = {TAB("Screen", kScreenItems), TAB("Diorama", kDioramaItems), TAB("Motion", kMotionItems), TAB("Picture", kPictureItems),
+                     TAB("Game", kGameItems), TAB("Level", kLevelItems)};
 FITS(kScreenItems);
 FITS(kDioramaItems);
+FITS(kMotionItems);
 FITS(kPictureItems);
 FITS(kGameItems);
+FITS(kLevelItems);
 #undef TAB
 #undef FITS
 const int kTabCount = (int)(sizeof(kTabs) / sizeof(kTabs[0]));
@@ -271,7 +337,7 @@ const float kWidthM = 0.42f;  // metres; height from the texture's aspect
 // Beside the pause menu's buttons, in the space right of them on the HUD
 // panel (see kHudCenter in vr_game.cpp), a little in front of it and turned
 // towards the player.
-const xm::Vec3 kCenter{0.60f, -0.12f, -0.88f};
+const xm::Vec3 kDefaultCenter{0.60f, -0.12f, -0.88f};
 
 // Layout, in texture pixels (top-down rows).  Under the title, the tabs;
 // under them the tab's settings, one row each (a slider takes two).
@@ -301,6 +367,7 @@ bool sReady = false;
 GLuint sTex = 0;
 Canvas sStatic, sCanvas;
 std::vector<uint32_t> sUpload;
+xm::Vec3 sCenter = kDefaultCenter;
 xm::Vec3 sRight, sUp, sNormal;
 xm::Mat4 sModel;
 
@@ -321,7 +388,7 @@ bool sChanged[kTabCount][kMaxItems];         // settings changed here since they
 float heightM() { return kWidthM * kTexH / kTexW; }
 
 void setupPose() {
-    sNormal = xm::normalize(kCenter * -1.0f);  // facing the player's starting head position
+    sNormal = xm::normalize(sCenter * -1.0f);  // facing the player's starting head position
     sRight = xm::normalize(xm::cross(xm::Vec3{0.0f, 1.0f, 0.0f}, sNormal));
     sUp = xm::cross(sNormal, sRight);
     xm::Mat4 m = xm::Mat4::identity();
@@ -331,9 +398,9 @@ void setupPose() {
         m.at(1, c) = axes[c].y;
         m.at(2, c) = axes[c].z;
     }
-    m.at(0, 3) = kCenter.x;
-    m.at(1, 3) = kCenter.y;
-    m.at(2, 3) = kCenter.z;
+    m.at(0, 3) = sCenter.x;
+    m.at(1, 3) = sCenter.y;
+    m.at(2, 3) = sCenter.z;
     sModel = m;
 }
 
@@ -428,6 +495,12 @@ void drawPanel() {
             c.roundRect(kSwitchX0, y - kSwitchR, kSwitchX1, y + kSwitchR, kSwitchR, pill);
             c.circle(on ? kSwitchX1 - kSwitchR : kSwitchX0 + kSwitchR, y, active ? 19.0f : 17.0f, live ? white : rgb(150, 156, 170));
             c.text(kSwitchX0 - 16, y + 10, kFontSmall, text, live ? rgb(230, 234, 242) : dim, 2);
+        } else if (item.kind == kAction) {
+            Hit h{kToggle, i};
+            bool active = sHover == h || sPressed == h;
+            Color back = !live ? rgb(52, 84, 128) : sPressed == h ? rgb(55, 126, 221) : active ? rgb(108, 180, 255) : accent;
+            c.roundRect(384.0f, y - 31.0f, 608.0f, y + 31.0f, 22.0f, back);
+            c.text(496.0f, y + 11.0f, kFontLarge, text, live ? white : dim, 1);
         } else if (item.kind == kStepper) {
             drawButton({kMinus, i}, kStepMinusX, y, false, live);
             drawButton({kPlus, i}, kStepPlusX, y, true, live);
@@ -561,7 +634,7 @@ void save() {
 // panel offers).
 void setItem(int index, float value) {
     const Item& item = kTabs[sTab].items[index];
-    if (item.kind != kSwitch && !item.options) {
+    if (item.kind != kSwitch && item.kind != kAction && !item.options) {
         value = fminf(item.max, fmaxf(item.min, roundf(value / item.step) * item.step));
     }
     if (fabsf(value - itemValue(item)) < 1e-4f) return;
@@ -573,10 +646,13 @@ void setItem(int index, float value) {
     char text[64];
     itemText(item, itemValue(item), text, sizeof(text));
     port_log("vr settings: %s = %s", item.key, text);
-    sChanged[sTab][index] = true;
     sDirty = true;
-    sUnsaved = true;
-    sChangedNs = port_host_time_ns();
+    // The selector is a live command, not a petari_vr.ini setting.
+    if (item.kind != kAction && strncmp(item.key, "level_", 6) != 0) {
+        sChanged[sTab][index] = true;
+        sUnsaved = true;
+        sChangedNs = port_host_time_ns();
+    }
 }
 
 // A step down (-1) or up (1): along the item's options, or by its step.
@@ -603,7 +679,9 @@ void resetTab() {
     const Tab& tab = kTabs[sTab];
     for (int i = 0; i < tab.count; i++) {
         const Item& item = tab.items[i];
-        if (item.get) {
+        if (item.kind == kAction) {
+            continue;
+        } else if (item.get) {
             setItem(i, 0.0f);  // the language: the disc's own
         } else if (const vr::Setting* s = vr::findSetting(item.key)) {
             setItem(i, s->def);
@@ -647,7 +725,7 @@ Hit hitAt(float x, float y) {
         const Item& item = tab.items[i];
         float top = rowTop(i);
         float cy = top + kControlY;
-        if (item.kind == kSwitch) {
+        if (item.kind == kSwitch || item.kind == kAction) {
             if (x >= 24.0f && x <= kTexW - 16.0f && y >= top + 4.0f && y <= top + kRowH - 4.0f) return {kToggle, i};  // the whole row
         } else if (item.kind == kStepper) {
             if (near(x, y, kStepMinusX, cy, kButtonR + 10.0f)) return {kMinus, i};
@@ -664,7 +742,7 @@ Hit hitAt(float x, float y) {
 
 // The stage point of a point of the panel's picture.
 xm::Vec3 stagePoint(float px, float py) {
-    return kCenter + sRight * ((px / kTexW - 0.5f) * kWidthM) + sUp * ((0.5f - py / kTexH) * heightM());
+    return sCenter + sRight * ((px / kTexW - 0.5f) * kWidthM) + sUp * ((0.5f - py / kTexH) * heightM());
 }
 
 // PETARI_PANELLOG: where each control is in the room, for scripted aims
@@ -683,8 +761,8 @@ void logControls() {
             const Item& item = kTabs[t].items[i];
             float top = rowTop(i);
             char what[64];
-            if (item.kind == kSwitch) {
-                log(kTabs[t].name, item.key, (kSwitchX0 + kSwitchX1) * 0.5f, top + kControlY);
+            if (item.kind == kSwitch || item.kind == kAction) {
+                log(kTabs[t].name, item.key, item.kind == kAction ? 496.0f : (kSwitchX0 + kSwitchX1) * 0.5f, top + kControlY);
                 continue;
             }
             float y = item.kind == kSlider ? top + kSliderY : top + kControlY;
@@ -752,8 +830,8 @@ float settingsPointer(xm::Vec3 origin, xm::Vec3 dir, bool clickDown) {
     if (wanted) {
         float dn = xm::dot(dir, sNormal);
         if (dn < -1e-4f) {
-            float t = xm::dot(kCenter - origin, sNormal) / dn;
-            xm::Vec3 p = origin + dir * t - kCenter;
+            float t = xm::dot(sCenter - origin, sNormal) / dn;
+            xm::Vec3 p = origin + dir * t - sCenter;
             float u = xm::dot(p, sRight) / kWidthM + 0.5f, v = xm::dot(p, sUp) / heightM() + 0.5f;
             if (t > 0.0f && u >= 0.0f && u <= 1.0f && v >= 0.0f && v <= 1.0f) {
                 hitT = t;
@@ -791,7 +869,10 @@ float settingsPointer(xm::Vec3 origin, xm::Vec3 dir, bool clickDown) {
         sPressNs = sRepeatNs = now;
         if (over.part == kTabButton) sTab = over.index;
         if (over.part == kDefaults) resetTab();
-        if (over.part == kToggle) setItem(over.index, itemValue(kTabs[sTab].items[over.index]) != 0.0f ? 0.0f : 1.0f);
+        if (over.part == kToggle) {
+            const Item& item = kTabs[sTab].items[over.index];
+            setItem(over.index, item.kind == kAction ? 1.0f : itemValue(item) != 0.0f ? 0.0f : 1.0f);
+        }
         if (over.part == kMinus) stepItem(over.index, -1);
         if (over.part == kPlus) stepItem(over.index, 1);
         sDirty = true;
@@ -820,6 +901,29 @@ bool settingsOwnsClick() { return sOwnsClick; }
 
 bool settingsShown() { return sReady && sAlpha > 0.0f; }
 
+bool settingsMenuOpen() {
+    int64_t now = port_host_time_ns();
+    return sReady && sMenuSelecting.load() && now - sMenuReportedAt.load() < 250000000;
+}
+
+void settingsSetPose(xm::Vec3 center, xm::Vec3 right, xm::Vec3 up, xm::Vec3 normal) {
+    sCenter = center;
+    sRight = xm::normalize(right);
+    sUp = xm::normalize(up);
+    sNormal = xm::normalize(normal);
+    xm::Mat4 m = xm::Mat4::identity();
+    xm::Vec3 axes[3] = {sRight * kWidthM, sUp * heightM(), sNormal};
+    for (int c = 0; c < 3; c++) {
+        m.at(0, c) = axes[c].x;
+        m.at(1, c) = axes[c].y;
+        m.at(2, c) = axes[c].z;
+    }
+    m.at(0, 3) = sCenter.x;
+    m.at(1, 3) = sCenter.y;
+    m.at(2, 3) = sCenter.z;
+    sModel = m;
+}
+
 void settingsLayerSize(int* width, int* height) {
     *width = kTexW;
     *height = kTexH;
@@ -837,7 +941,7 @@ UiLayer settingsLayer() {
         basis.at(2, c) = axes[c].z;
     }
     l.orientation = xm::quatFromMatrix(basis);
-    l.position = kCenter;
+    l.position = sCenter;
     l.width = kWidthM;
     l.height = heightM();
     return l;

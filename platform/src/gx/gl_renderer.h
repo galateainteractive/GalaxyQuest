@@ -80,6 +80,13 @@ struct EyeView {
     // the scene depth marker the depth and stencil are copied into the
     // target (a depth-stencil target of any size, see createDepthTarget).
     EfbTarget* depthSnapshot = nullptr;
+    // Mixed-reality tabletop: leave the frame transparent where no scene
+    // geometry was drawn and omit the game's enclosing sky.  The OpenXR
+    // compositor then shows passthrough behind the miniature world.
+    bool tabletop = false;
+    // Render only draws bracketed as Galaxy's sky. Used by the MR layer to
+    // recover the world's real sky colour for an optional passthrough tint.
+    bool skyOnly = false;
 };
 
 class Renderer {

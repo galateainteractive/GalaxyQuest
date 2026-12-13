@@ -120,6 +120,8 @@ void port_host_sleep_ns(int64_t ns);
 // headset session does not have input focus (system menu, headset removed).
 void port_set_paused(int paused);
 int port_is_paused(void);
+// Recreate the Android output stream after the activity regains audio focus.
+void port_audio_resume(void);
 
 // A video retrace timed by the headset's display (vi.cpp).  While these keep
 // coming, the free-running 59.94 Hz clock stays quiet, so every game frame
@@ -140,6 +142,18 @@ int port_input_camera_inverted(void);
 // right positive) and the speed at a full push, rad/s (0: smooth turning
 // off, the stick's flicks are the D-pad's); the game's side is in compat.h.
 void port_input_set_camera_turn(float push, float radPerSecond);
+
+// Tabletop level selector. The UI thread queues a request; GameScene takes
+// it on the emulated game thread once ordinary gameplay is active.
+int port_stage_count(void);
+const char* port_stage_name(int index);
+const char* port_stage_label(int index);
+int port_stage_scenario_count(int index);
+void port_stage_request(int index, int scenario);
+int port_stage_request_pending(void);
+int port_stage_take_request(int* index, int* scenario);
+// A new GameScene will recenter the tabletop at its widest view.
+void port_vr_diorama_new_level(void);
 
 // Frame-time statistics (platform/src/port/perf.cpp), logged every 10 s.
 void port_perf_frame_begin(void);      // the game thread starts a frame

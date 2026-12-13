@@ -88,15 +88,15 @@ xm::Mat4 updateRig(RigState& rig, const RigParams& params, const gpu::CameraInfo
     }
     rig.centred = centre;
 
-    bool cut = !rig.valid || xm::length(target - rig.pivot) > params.snapDistance;
+    bool cut = !rig.valid || (!params.staticWorld && xm::length(target - rig.pivot) > params.snapDistance);
     // A sudden change of gravity (a gravity switch, walking over the edge of
     // a box-shaped room) or a snap turn: done at once behind a blink (the
     // caller fades from black), not as a turn of the whole world.  Sudden:
     // away from where it was a moment ago; running round a small planet turns
     // it steadily, and the world turns with it smoothly.
-    bool flip = rig.valid && acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(rig.recentUp, up)))) > params.gravitySnapAngle;
+    bool flip = !params.staticWorld && rig.valid && acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(rig.recentUp, up)))) > params.gravitySnapAngle;
     // So does an up trailing Mario's very far (thrown round a small planet).
-    flip = flip || (rig.valid && acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(rig.up, up)))) > params.maxUpLag);
+    flip = flip || (!params.staticWorld && rig.valid && acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(rig.up, up)))) > params.maxUpLag);
     bool snapTurn = rig.valid && rig.pendingTurn != 0.0f;
     rig.snapped = cut || flip || snapTurn;
     rig.recentUp = rig.snapped ? up : xm::normalize(rig.recentUp + (up - rig.recentUp) * blend(dt, 0.07f));
@@ -127,6 +127,12 @@ xm::Mat4 updateRig(RigState& rig, const RigParams& params, const gpu::CameraInfo
     }
     rig.turnBy = 0.0f;
     if (!rig.snapped) {
+        if (params.staticWorld) {
+            // Keep the latched world pose. Explicit grip/right-stick turns
+            // above still work, but Mario and gravity cannot move it.
+            float df = acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(fwdBeforeTurn, rig.forward))));
+            rig.turnRate = dt > 0.0f ? df / dt : 0.0f;
+        } else {
         xm::Vec3 prevUp = rig.up, prevFwd = fwdBeforeTurn;
         // Follow Mario once he is more than followDeadZone away along the
         // ground: small steps back and forth leave the world where it is.
@@ -171,6 +177,7 @@ xm::Mat4 updateRig(RigState& rig, const RigParams& params, const gpu::CameraInfo
         float du = acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(prevUp, rig.up))));
         float df = acosf(fminf(1.0f, fmaxf(-1.0f, xm::dot(prevFwd, rig.forward))));
         rig.turnRate = dt > 0.0f ? fmaxf(du, df) / dt : 0.0f;
+        }
     } else {
         rig.turnRate = 0.0f;
     }
@@ -215,6 +222,25 @@ xm::Vec3 stageDirToWorld(const RigState& rig, xm::Vec3 d) {
 
 xm::Vec3 stageToWorld(const RigState& rig, const RigParams& params, xm::Vec3 p) {
     return rig.pivot + stageDirToWorld(rig, (p - params.anchor) * (1.0f / params.scale));
+}
+
+xm::Vec3 worldToStage(const RigState& rig, const RigParams& params, xm::Vec3 p) {
+    xm::Vec3 r, u, b;
+    rigAxes(rig, &r, &u, &b);
+    xm::Vec3 d = p - rig.pivot;
+    return params.anchor + xm::Vec3{xm::dot(r, d), xm::dot(u, d), xm::dot(b, d)} * params.scale;
+}
+
+void rotateRigInStage(RigState& rig, xm::Quat q) {
+    xm::Vec3 r, u, b;
+    rigAxes(rig, &r, &u, &b);
+    xm::Mat4 m = xm::fromRotation(q);
+    xm::Vec3 nextUp = r * m.at(1, 0) + u * m.at(1, 1) + b * m.at(1, 2);
+    xm::Vec3 nextBack = r * m.at(2, 0) + u * m.at(2, 1) + b * m.at(2, 2);
+    rig.up = xm::normalize(nextUp);
+    rig.forward = xm::normalize(nextBack * -1.0f);
+    // Roundoff from many small hand motions must not shear the rig.
+    rig.forward = xm::normalize(rig.forward - rig.up * xm::dot(rig.forward, rig.up));
 }
 
 // A cone from the eye that is 3 cm wide at the eye and 20 cm at the player,

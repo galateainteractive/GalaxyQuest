@@ -208,7 +208,7 @@ void drawPanel() {
     c.init(kTexW, kTexH);
     c.roundRect(0, 0, kTexW, kTexH, 36.0f, rgb(78, 86, 106, 0.97f));
     c.roundRect(3, 3, kTexW - 3, kTexH - 3, 33.0f, rgb(22, 25, 33));
-    c.text(56, 86, kFontLarge, "GalaxyQuest", rgb(255, 255, 255));
+    c.text(56, 86, kFontLarge, "GalaxyQuest Tabletop MR", rgb(255, 255, 255));
     c.text(56, 136, kFontSmall, "The game's files are needed", rgb(140, 180, 255));
     float y = c.textWrapped(56, 196, kTexW - 112, 38, kFontSmall,
                             "This app plays Super Mario Galaxy from the files of your own disc, converted on a computer with "

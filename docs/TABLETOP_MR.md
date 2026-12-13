@@ -1,0 +1,75 @@
+# GalaxyQuest Tabletop MR
+
+This fork opens Super Mario Galaxy as a transparent mixed-reality tabletop on
+Meta Quest 3 and Quest 3S. The marked galaxy sky is omitted while passthrough
+is active, leaving the level, characters and effects floating in the real
+room. Flights and cutscenes can still use the game's virtual screen.
+
+## Tabletop controls
+
+- Hold either controller's grip and move the controller to drag the diorama.
+- Hold both grips and move both controllers to translate it.
+- With both grips held, spread or close the controllers to resize it.
+- With both grips held, turn the line between the controllers to rotate it.
+- The existing right-stick camera/turn controls, gameplay buttons and laser
+  pointer remain available. A manipulating hand is temporarily withheld from
+  the game's grip/shake actions so placement does not trigger gameplay input.
+
+Passthrough and diorama mode are enabled by default in this fork. They can
+still be changed in the in-headset settings panel. Placement is bounded to the
+room in front of the player so the scene cannot disappear through an
+accidental gesture.
+
+## Tabletop settings
+
+The pause menu opens the VR settings panel in front of the current headset
+position. Its Tabletop MR additions include:
+
+- **Recenter diorama** puts Mario in front of the player at the widest zoom.
+- **Static diorama** stops automatic world translation and gravity rotation.
+  In this mode two grips can rotate the miniature freely around Mario, and
+  **Align static world** puts Mario upright again.
+- Movement remains headset-relative, including while Mario is underneath a
+  planet in static mode.
+- **Spatial game audio** uses the headset as Galaxy's 3D sound listener while
+  retaining a quiet floor for distant Mario and world sounds.
+- **Sky background** softly restores the level's rendered sky behind the
+  miniature. It costs an additional small sky pass per eye.
+- **Room color tint** keeps the real passthrough image and applies a native
+  Quest colour LUT derived from the current world's scene palette. It is the
+  lighter of the two colour treatments, and the two options are independent.
+- The **Level** tab selects a galaxy and mission and enters it directly from
+  gameplay. It is intended for testing and does not alter save progress.
+
+Rendering uses dynamic resolution. **Lowest resolution** is the quality floor;
+the renderer raises resolution again when GPU time permits. Water-heavy worlds
+may need a lower floor than ordinary planets.
+
+## Installing beside standalone GalaxyQuest
+
+The test package is
+`com.galateainteractive.galaxyquest.tabletopmr`, separate from the upstream
+`com.galaxy.quest`, so both APKs can remain installed. Install the APK, then
+copy the converted game data with:
+
+```text
+python tools/push_data.py PATH_TO_CONVERTED_GAME
+```
+
+The data goes to
+`/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/game`.
+The setup panel can also locate a converted folder in shared headset storage
+after storage access is granted.
+
+## Test limitations
+
+GalaxyQuest's existing renderer supplies the geometry, and the MR cutout is
+reconstructed from its color alpha and depth. A level or effect that draws an
+unmarked full-screen backdrop may still leave an opaque patch and will need a
+targeted renderer rule after headset testing. Transparent particles can also
+expose edge halos that are not obvious in the desktop simulator. The native
+passthrough colour LUT is available on Quest 3 and Quest 3S; unsupported
+headsets simply keep ordinary passthrough.
+
+Game data, converted disc files, saves, APKs, logs and local build directories
+are deliberately excluded from the repository.

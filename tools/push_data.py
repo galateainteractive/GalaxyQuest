@@ -5,7 +5,7 @@
 
 Install the APK first.  The headset must be connected over USB with
 developer mode on, and adb (Android platform-tools) on PATH or in ADB.
-The files go to /sdcard/Android/data/com.galaxy.quest/files/game (about
+The files go to /sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/game (about
 3.3 GB).  adb cannot create folders under Android/data one by one, so they
 go over as one tar file that the headset unpacks.
 """
@@ -17,7 +17,7 @@ import sys
 import tarfile
 import tempfile
 
-PACKAGE = 'com.galaxy.quest'
+PACKAGE = 'com.galateainteractive.galaxyquest.tabletopmr'
 DEST = '/sdcard/Android/data/%s/files/game' % PACKAGE
 TMP = '/data/local/tmp/petari_game_data.tar'
 

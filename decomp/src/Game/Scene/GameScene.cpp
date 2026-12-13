@@ -30,6 +30,7 @@
 #include "Game/System/GameSequenceFunction.hpp"
 #include "Game/Camera/CameraDirector.hpp"
 #ifdef TARGET_PC
+#include "port/port.h"
 #include "Game/Camera/CameraHolder.hpp"
 #include "Game/Camera/CameraManEvent.hpp"
 #include "Game/Camera/CameraManGame.hpp"
@@ -60,6 +61,8 @@
 #include <JSystem/J3DGraphBase/J3DSys.hpp>
 
 namespace {
+    bool sDirectLevelAbilities = false;
+
     CometRetryButton* getCometRetryButton() {
         return MR::getSceneObj< CometRetryButton >(SceneObj_CometRetryButton);
     }
@@ -175,6 +178,9 @@ void GameScene::init() {
 }
 
 void GameScene::start() {
+#ifdef TARGET_PC
+    port_vr_diorama_new_level();
+#endif
     AudWrap::getSceneMgr()->startScene();
 
     if (MR::isGlobalTimerEnd()) {
@@ -205,9 +211,38 @@ void GameScene::update() {
         port_skip_context(skipKind);
     }
 #endif
+    // A GO press on the VR panel dismisses the pause menu first.  The stage
+    // request itself is consumed below only after the scene is safely back
+    // in ordinary gameplay.
+#ifdef TARGET_PC
+    if (port_stage_request_pending() && isNerve(GET_NERVE(GameScene, GameScenePauseMenu))) {
+        mPauseCtrl->requestPauseMenuOff();
+    }
+#endif
     mPauseCtrl->updateNerve();
     updateNerve();
 #ifdef TARGET_PC
+    // A level entered through the tabletop selector should be playable even
+    // when this save has not reached the story event that grants spin. Keep
+    // it runtime-only: no story flag or save data is changed.
+    if (sDirectLevelAbilities && MR::isExistMario()) {
+        MR::setPlayerSwingPermission(true);
+    }
+    {
+        // The VR pause panel queues this from its render thread.  Take it
+        // only after the pause has closed and ordinary gameplay is active;
+        // stage changes from a demo or the file-select scene are unsafe.
+        if (isNerve(GET_NERVE(GameScene, GameSceneAction)) && !MR::isStageFileSelect() && !MR::isDemoActive()) {
+            int stageIndex = 0;
+            int scenario = 1;
+            if (port_stage_take_request(&stageIndex, &scenario)) {
+                const char* stage = port_stage_name(stageIndex);
+                sDirectLevelAbilities = true;
+                OSReport("port: menu jumping to %s scenario %d\n", stage, scenario);
+                MR::requestChangeStageInGameMoving(stage, scenario);
+            }
+        }
+    }
     {
         // Debug: PETARI_STAGE="Galaxy[:scenario]" enters that galaxy once
         // ordinary gameplay has run for two seconds (for testing levels).
@@ -686,11 +721,10 @@ void GameScene::draw3D() const {
         // pointer lands exactly where the player aims.
         bool domeSelect = pointerMode == StarPointerMode_SphereSelectorOnReaction || pointerMode == StarPointerMode_SphereSelectorFinger;
         // The first-person view looks out through Mario's eyes: also flat.
-        // So are scripted transits (port_vr_transit_begin) while Mario is
-        // still bound to the object carrying him: in the diorama he would
-        // leave the view mid-flight, while the world turned with the gravity
-        // of every planet he passed, and a pipe through a planet would put
-        // the viewer inside it (the game camera pulls back to show it whole).
+        // Scripted transits (port_vr_transit_begin) are identified separately.
+        // The tabletop fork keeps those in 3D to avoid flashing to a flat
+        // screen at every pipe, door or launch; the regular diorama hint stays
+        // off so other presentations may still choose the original behaviour.
         bool transit = false;
         if (MR::isExistMario()) {
             const HitSensor* rush = MR::isPlayerInRush() ? MarioAccess::getPlayerActor()->_924 : nullptr;
@@ -704,7 +738,10 @@ void GameScene::draw3D() const {
         // work too: shown on the screen, the diorama flew the whole world
         // around the player.
         bool arriving = isNerve(GET_NERVE(GameScene, GameSceneScenarioOpeningCamera)) || isNerve(GET_NERVE(GameScene, GameSceneScenarioStarter));
-        if (!MR::isStageFileSelect() && !MR::isDemoActive() && !domeSelect && !MR::isFirstPersonCamera() && !transit && !arriving) {
+        // The MR tabletop keeps short pipe/door/launch transits in 3D. The
+        // original screen fallback looked like an accidental 2D flash and
+        // exposed the separate HUD panel during ordinary exploration.
+        if (!MR::isStageFileSelect() && !MR::isDemoActive() && !domeSelect && !MR::isFirstPersonCamera() && !arriving) {
             flags |= PORT_GX_CAMERA_DIORAMA;
         }
         if (pointerMode <= StarPointerMode_PictureBook || domeSelect) {

@@ -41,7 +41,7 @@ void init();
 // Optional comfort settings (petari_vr.ini: "key = value" lines, # comments):
 //   diorama_scale     size of the world, 1 = default (1/500 of the game's)
 //   diorama_height    Mario's height below the eyes, metres (default 0.8)
-//   diorama_distance  Mario's distance in front, metres (default 1.5)
+//   diorama_distance  Mario's distance in front, metres (default 1.2)
 //   follow_smoothing  half-life of the world following Mario, s (0.12)
 //   turn_smoothing    half-life of the world turning with the camera, s (0.35)
 //   vignette          strength of the vignette while turning, 0..1 (1)
@@ -106,8 +106,8 @@ void init();
 //                     view to the right (the camera goes round Mario to the
 //                     left); 0 moves the camera the way the stick is pushed,
 //                     as the Wii's D-pad did
-//   passthrough       1 to see the room around the giant screen (the
-//                     headset's passthrough) instead of the dark; 0 (default)
+//   passthrough       1 (default in the tabletop fork) to see the headset's
+//                     passthrough behind the diorama and virtual screens
 //   language          the game's language by name (english, french, german,
 //                     spanish, italian; japanese, korean), among those the
 //                     disc has: read when the game starts
@@ -137,6 +137,11 @@ int refreshRates(float* rates, int max);
 bool highClocks();
 // The right stick's camera turns swapped (invert_camera).
 bool invertCamera();
+// Put Mario back at the default tabletop anchor, fully zoomed out.
+void recenterDiorama();
+// In a static diorama, turn the world around Mario so his current up is the
+// room's up, without resuming automatic following.
+void alignMarioDiorama();
 // Controller speed needed for a spin gesture, m/s (spin_shake_strength).
 float spinShakeSpeed();
 // How much wider than the display's the eyes' fields of view are drawn, as
@@ -149,17 +154,23 @@ float viewMargin();
 // The view tilt for the way the game is shown now, degrees up
 // (screen_tilt on the giant screen, diorama_tilt otherwise).
 float viewTilt();
-// The room around the giant screen (the passthrough setting).  Wanted: the
-// setting is on and the giant screen with it, so the headset's passthrough
-// should run.  Shown: how far the eye images are see-through around the
-// screen just now, 0 .. 1 (it fades): while above 0, the frame loop puts the
-// passthrough layer under the eye layer and blends that one by its alpha.
+// The real room behind the diorama and screens (the passthrough setting).
+// Wanted: the setting is on, so the headset's passthrough should run. Shown:
+// how far the eye images are see-through just now, 0 .. 1 (it fades): while
+// above 0, the frame loop puts passthrough under the eye layer and blends it
+// by the eye layer's alpha.
 // Available: the headset has passthrough and it started (the frame loop
 // says); without it the dark stays.
 bool passthroughWanted();
 float passthroughShown();
 bool passthroughAvailable();
 void setPassthroughAvailable(bool available);
+// True while the transparent diorama is being shown over passthrough.
+bool tabletopActive();
+// Grip manipulation in app/stage space. Mask bit 0/1 means the matching hand
+// is held. One hand drags; two hands resize and turn from their relative
+// positions. Controller wrist orientation is deliberately ignored.
+void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]);
 // SpaceWarp on (the setting, or the settings panel's switch since).
 bool spaceWarp();
 // Meta Quest Super Resolution on the eye images (super_resolution setting).
@@ -293,6 +304,12 @@ bool settingsOwnsClick();
 bool settingsTakeTick();
 // True while the panel is on screen (fading in or out included).
 bool settingsShown();
+// True while the game's pause menu currently wants the panel. Unlike
+// settingsShown(), this excludes its closing fade and can detect each open.
+bool settingsMenuOpen();
+// Place the settings panel beside a newly head-anchored pause menu. The pose
+// stays fixed until the next call, so it does not chase the player's head.
+void settingsSetPose(xm::Vec3 center, xm::Vec3 right, xm::Vec3 up, xm::Vec3 normal);
 // The panel as a UI layer (vr_game.cpp): its size in pixels, its state, and
 // its picture (with the pointer's reticle) drawn to fill the viewport.
 void settingsLayerSize(int* width, int* height);

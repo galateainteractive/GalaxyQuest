@@ -11,7 +11,7 @@ ADB=$(find_adb) || { echo "adb not found" >&2; exit 1; }
 NDK=$(find_ndk)
 LLDB=$NDK/toolchains/llvm/prebuilt/windows-x86_64/bin/lldb.cmd
 DEV=/data/local/tmp/petari
-DATA=/sdcard/Android/data/com.galaxy.quest/files/game
+DATA=/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/game
 CMDS=$1
 SECS=${2:-30}
 

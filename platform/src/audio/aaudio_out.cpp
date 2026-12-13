@@ -287,3 +287,20 @@ extern "C" int64_t port_audio_queued_ns(void) {
     u32 queued = sRingWrite.load(std::memory_order_relaxed) - sRingRead.load(std::memory_order_acquire);
     return (int64_t)queued * 1000000000ll / sDeviceRate;
 }
+
+// An AAudio player created while Horizon's shell still owns the foreground
+// can remain muted by OP_PLAY_AUDIO after the VR activity resumes.  Recreate
+// it after requesting focus so AudioFlinger evaluates the foreground app
+// again. The next submitted block opens the replacement stream.
+extern "C" void port_audio_resume(void) {
+    std::lock_guard<std::mutex> lock(sLock);
+    if (sStream) {
+        AAudioStream_requestStop(sStream);
+        AAudioStream_close(sStream);
+        sStream = nullptr;
+    }
+    sDisconnected = false;
+    sOpenFailed = false;
+    sRingRead.store(sRingWrite.load());
+    sPlaying = false;
+}

@@ -47,6 +47,10 @@ static u16 sMixerLevel = 0x4000;
 extern "C" u32 port_dsp_varam_base(void) { return sVaramBase; }
 
 static void queueMail(u32 a, u32 b) {
+    // This is called from emulated OS threads.  Keep std::deque's backing
+    // storage on the real host heap instead of routing it through JKRHeap;
+    // the latter can return an emulated null pointer when the mailbox grows.
+    PortHostAllocScope hostAlloc;
     std::lock_guard<std::mutex> lk(sMailMutex);
     sMailFromDsp.push_back(a);
     sMailFromDsp.push_back(b);
@@ -158,6 +162,9 @@ u32 DSPReadMailFromDSP(void) {
 }
 
 void DSPSendMailToDSP(u32 mail) {
+    // sPacket is a host-side container even when JAudio calls us from an
+    // emulated OSThread, so its occasional capacity growth must use malloc.
+    PortHostAllocScope hostAlloc;
     if (sWaitingCount) {
         sPacket.clear();
         sPacketExpected = mail == 0 ? 1 : mail;

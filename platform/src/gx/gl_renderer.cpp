@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -134,6 +135,7 @@ enum ItemType : u8 { IT_DRAW, IT_COPY, IT_MARKER };
 // through each vertex's draw record.
 struct Item {
     ItemType type;
+    u8 effectCopy;     // EFB capture later sampled in screen space (water / heat haze)
     // Batch
     u32 uid;           // index into Prepared::uids
     GLuint program;    // resolved by the render thread
@@ -365,7 +367,7 @@ struct Renderer::Impl {
     void workerMain();
     void requestLatest();
     void execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud, HudMode hudMode, Renderer& r);
-    void doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr);
+    void doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr, bool tabletop);
     CopyTex& copyTex(u64 key, int w, int h);
     void evictCopies();
     std::unordered_map<u64, CopyTex>::iterator findCopy(u32 addr, bool kept);
@@ -1459,6 +1461,28 @@ void Builder::build(std::shared_ptr<const Frame> frame, Prepared& out) {
         }
     }
 
+    // Mark only copies later sampled with a screen-space texgen. Those are
+    // the captures used by refraction, water and heat haze. Planar mirrors
+    // deliberately fail screenTexGens(), and ordinary texture copies remain
+    // full resolution. A later copy to the same address supersedes the first.
+    for (size_t i = 0; i < items.size(); i++) {
+        Item& copy = items[i];
+        if (copy.type != IT_COPY || ((copy.copy[9] >> 14) & 1)) continue;
+        u32 copyReg = copy.copy[3] & 0xFFFFFF;
+        for (size_t j = i + 1; j < items.size(); j++) {
+            const Item& use = items[j];
+            if (use.type == IT_COPY && !((use.copy[9] >> 14) & 1) && (use.copy[3] & 0xFFFFFF) == copyReg) break;
+            if (use.type != IT_DRAW || !use.useVr || !uids[use.uid].screenTexGens) continue;
+            for (int t = 0; t < 8; t++) {
+                if ((use.texMask & (1u << t)) && (use.tex[t] & 0x80000000u) && (use.tex[t] & 0x00FFFFFFu) == copyReg) {
+                    copy.effectCopy = 1;
+                    break;
+                }
+            }
+            if (copy.effectCopy) break;
+        }
+    }
+
     // Storage buffers must not be empty.
     if (rows.empty()) rows.resize(4, 0.0f);
     if (recs.empty()) recs.resize(kRecWords, 0);
@@ -1575,13 +1599,14 @@ void Renderer::Impl::workerMain() {
         port_perf_prepare(port_host_time_ns() - t0);
         static const bool perfLog = debugEnv("PETARI_PERFLOG") != nullptr;
         if (perfLog && out->number % 600 == 0) {
-            size_t batches = 0, copies = 0;
+            size_t batches = 0, copies = 0, effects = 0;
             for (const Item& it : out->items) {
                 batches += it.type == IT_DRAW;
                 copies += it.type == IT_COPY;
+                effects += it.type == IT_COPY && it.effectCopy;
             }
-            port_log("perf: prepared frame %llu: %zu batches, %zu EFB copies, %zu shader keys, %zu indices", (unsigned long long)out->number, batches,
-                     copies, out->uids.size(), out->indices.size());
+            port_log("perf: prepared frame %llu: %zu batches, %zu EFB copies (%zu screen effects), %zu shader keys, %zu indices",
+                     (unsigned long long)out->number, batches, copies, effects, out->uids.size(), out->indices.size());
         }
         std::lock_guard<std::mutex> lock(workLock);
         if (built) {
@@ -1607,9 +1632,10 @@ void logItems(const Prepared& p) {
         } else if (it.type == IT_COPY) {
             const u32* cp = it.copy;
             u32 ctrl = cp[9];
-            port_log("items: COPY src %u,%u %ux%u dst %06x %s fmt %u clear %u (color %06x %06x z %06x) cmode %06x zmode %06x", cp[1] & 0x3FF,
+            port_log("items: COPY src %u,%u %ux%u dst %06x %s%s fmt %u clear %u (color %06x %06x z %06x) cmode %06x zmode %06x", cp[1] & 0x3FF,
                      (cp[1] >> 10) & 0x3FF, (cp[2] & 0x3FF) + 1, ((cp[2] >> 10) & 0x3FF) + 1, cp[3], (ctrl >> 14) & 1 ? "XFB" : "TEX",
-                     ((ctrl >> 4) & 7) | ((ctrl >> 0) & 8), (ctrl >> 11) & 1, cp[6], cp[7], cp[8], it.copyCmode, it.copyZmode);
+                     it.effectCopy ? "/EFFECT" : "", ((ctrl >> 4) & 7) | ((ctrl >> 0) & 8), (ctrl >> 11) & 1, cp[6], cp[7], cp[8], it.copyCmode,
+                     it.copyZmode);
         } else {
             port_log("items: batch %u draws prog %u prim %x flags %05x idx %u vr %u hud %u player %u blend %u(%x,%x,%x) cmask %x z %u/%u/%x cull %u vp %.0f,%.0f "
                      "%.0fx%.0f tex0 %08x tex1 %08x screen texgens %x",
@@ -1635,7 +1661,7 @@ void logItems(const Prepared& p) {
 // ---------------------------------------------------------------------------
 // Execute
 // ---------------------------------------------------------------------------
-void Renderer::Impl::doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr) {
+void Renderer::Impl::doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr, bool tabletop) {
     u32 nativeW = cur->nativeW, nativeH = cur->nativeH;
     const u32* cp = it.copy;
     u32 id = cp[0], tl = cp[1], wh = cp[2], ctrl = cp[9];
@@ -1667,6 +1693,22 @@ void Renderer::Impl::doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr
         if (half) {
             dw = (dw + 1) / 2;
             dh = (dh + 1) / 2;
+        }
+        if (vr && it.effectCopy) {
+            // The eye can be several times the Wii EFB size. Replaying its
+            // screen-effect capture at that size is expensive and adds no
+            // geometry detail: it is immediately distorted by water or heat
+            // haze. Keep the scene itself at full VR resolution, but cap this
+            // intermediate texture to the resolution the original effect had.
+            int nativeDw = half ? (w + 1) / 2 : w;
+            int nativeDh = half ? (h + 1) / 2 : h;
+            dw = std::min(dw, nativeDw);
+            dh = std::min(dh, nativeDh);
+            static bool loggedEffectCap = false;
+            if (!loggedEffectCap) {
+                port_log("vr: screen-effect EFB copies capped at Wii resolution (first %dx%d -> %dx%d)", sx1 - sx0, sy1 - sy0, dw, dh);
+                loggedEffectCap = true;
+            }
         }
         if (dw < 1) dw = 1;
         if (dh < 1) dh = 1;
@@ -1744,7 +1786,14 @@ void Renderer::Impl::doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr
         }
     }
 
-    if (clear) {
+    // EFB effect copies often request a clear because the Wii will rebuild
+    // the final opaque picture afterwards.  In a transparent tabletop eye,
+    // however, that clear erases both the coverage alpha and scene depth of
+    // geometry already drawn (Good Egg's planet is before such a copy), so
+    // the compositor leaves only late effects floating in passthrough.
+    // Preserve the eye target here; ordinary/flat rendering and off-screen
+    // copy targets retain the console's clear semantics.
+    if (clear && !tabletop) {
         glBindFramebuffer(GL_FRAMEBUFFER, src.fbo);
         glEnable(GL_SCISSOR_TEST);
         glScissor(sx0, sy0, sx1 - sx0, sy1 - sy0);
@@ -1755,10 +1804,10 @@ void Renderer::Impl::doCopy(const Item& it, EfbTarget& src, Renderer& r, bool vr
             glColorMask(colorUpd, colorUpd, colorUpd, alphaUpd);
             float cc[4];
             u32 ar = cp[6], gb = cp[7];
-            cc[0] = (ar & 0xFF) / 255.0f;
-            cc[3] = ((ar >> 8) & 0xFF) / 255.0f;
-            cc[1] = ((gb >> 8) & 0xFF) / 255.0f;
-            cc[2] = (gb & 0xFF) / 255.0f;
+            cc[0] = tabletop ? 0.0f : (ar & 0xFF) / 255.0f;
+            cc[3] = tabletop ? 0.0f : ((ar >> 8) & 0xFF) / 255.0f;
+            cc[1] = tabletop ? 0.0f : ((gb >> 8) & 0xFF) / 255.0f;
+            cc[2] = tabletop ? 0.0f : (gb & 0xFF) / 255.0f;
             glClearColor(cc[0], cc[1], cc[2], cc[3]);
             mask |= GL_COLOR_BUFFER_BIT;
         }
@@ -1786,6 +1835,8 @@ void Renderer::Impl::execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud,
     memset(&eb, 0, sizeof(eb));
     // A VR eye, as opposed to a flat replay or one of its stereo pair.
     bool vrEye = eye && !eye->flatStereo;
+    bool skyOnly = vrEye && eye->skyOnly;
+    bool tabletop = vrEye && eye->tabletop && !skyOnly;
     if (vrEye) {
         for (int i = 0; i < 16; i++) {
             eb.vrView[i / 4][i % 4] = eye->view[i];
@@ -1847,7 +1898,7 @@ void Renderer::Impl::execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud,
         glClearStencil(0);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     };
-    clearTarget(efb, false);
+    clearTarget(efb, tabletop || skyOnly);
     if (hudMode == HudMode::Target) {
         clearTarget(*hud, true);
     }
@@ -1990,6 +2041,9 @@ void Renderer::Impl::execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud,
 
     int stopAfter = gDebugStopAfterDraws;
     for (const Item& it : items) {
+        // The small sky-colour pass needs no markers, copies, HUD or scene
+        // geometry. It remains cheap even in draw-heavy worlds.
+        if (skyOnly && (it.type != IT_DRAW || !it.sky)) continue;
         if (stopAfter >= 0 && it.type == IT_DRAW) {
             if (stopAfter < (int)it.draws) {
                 break;
@@ -2028,7 +2082,7 @@ void Renderer::Impl::execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud,
         if (it.type == IT_COPY) {
             static const bool noCopies = debugEnv("PETARI_NOCOPY") != nullptr;  // perf experiments
             if (noCopies && !((it.copy[9] >> 14) & 1)) continue;
-            doCopy(it, *cur, r, eye != nullptr);
+            doCopy(it, *cur, r, eye != nullptr, tabletop && cur == &efb);
             glBindFramebuffer(GL_FRAMEBUFFER, cur->fbo);
             lastProgram = ~0u;
             lastVao = ~0u;
@@ -2036,6 +2090,12 @@ void Renderer::Impl::execute(EfbTarget& efb, const EyeView* eye, EfbTarget* hud,
             continue;
         }
         if (!it.program || !it.idxCount) {
+            continue;
+        }
+        // Galaxy skies are explicitly bracketed by the game.  In tabletop
+        // MR the room is the background, so keeping the enclosing sky would
+        // turn the miniature back into an opaque immersive world.
+        if (tabletop && it.sky && cur == &efb) {
             continue;
         }
         EfbTarget& t = *cur;

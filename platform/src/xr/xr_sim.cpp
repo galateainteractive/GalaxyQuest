@@ -181,6 +181,24 @@ extern "C" void port_headless_xrsim(const char* path, int frames, float yawDeg, 
     for (int i = 0; i < frames; i++) {
         sTime += 1.0 / 72.0;
         fi.time = sTime;
+        // Headless regression for the static tabletop's stable 3-D gesture:
+        // rotate the line between the hands by 60 degrees while keeping its
+        // midpoint fixed. Controller wrist orientation is intentionally not
+        // part of the gesture because it could become singular and flip.
+        static bool sGripTestDone = false;
+        bool gripTest = getenv("PETARI_XRSIM_GRIP") && !sGripTestDone && vr::tabletopActive();
+        if (gripTest) {
+            float angle = frames > 1 ? 60.0f * i / (frames - 1) : 60.0f;
+            float radians = angle * 0.0174532925f;
+            xm::Vec3 center{0.0f, -0.45f, -0.8f};
+            xm::Vec3 halfLine{0.22f * cosf(radians), 0.22f * sinf(radians), 0.0f};
+            xm::Vec3 hands[2] = {center - halfLine, center + halfLine};
+            vr::updateTabletopGesture(3, hands);
+            if (i == frames - 1) {
+                vr::updateTabletopGesture(0, hands);
+                sGripTestDone = true;
+            }
+        }
         float px, py;
         xm::Vec3 aimDir = xm::normalize(aimAt - aimFrom);  // unit, like the controller's
         vr::pointerFromRay(aimFrom, aimDir, &px, &py);

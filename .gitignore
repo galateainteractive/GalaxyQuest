@@ -2,6 +2,7 @@ build*/
 *.apk
 *.idsig
 /out/
+/work/
 build*.log
 link*.log
 tools/__pycache__/
