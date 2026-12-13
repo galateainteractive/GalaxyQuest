@@ -38,12 +38,14 @@ position. Its Tabletop MR additions include:
 - **Room color tint** keeps the real passthrough image and applies a native
   Quest colour LUT derived from the current world's scene palette. It is the
   lighter of the two colour treatments, and the two options are independent.
+  The room tint is enabled by default; the rendered sky background is not.
 - The **Level** tab selects a galaxy and mission and enters it directly from
   gameplay. It is intended for testing and does not alter save progress.
 
 Rendering uses dynamic resolution. **Lowest resolution** is the quality floor;
 the renderer raises resolution again when GPU time permits. Water-heavy worlds
-may need a lower floor than ordinary planets.
+may need a lower floor than ordinary planets. A clean installation starts at
+`0.70`.
 
 ## Installing beside standalone GalaxyQuest
 

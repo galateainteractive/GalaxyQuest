@@ -350,7 +350,7 @@ In the diorama:
   were missed). An eye's budget is the refresh minus the compositor's GPU
   time; the scale goes down past 92% of it and up after 1.5 s under 72%,
   not while the GPU is over 95% busy. The counters are logged every 10 s
-  (`vr: runtime counters`). `min_resolution` (0.8) is the floor; headless
+  (`vr: runtime counters`). `min_resolution` (0.7) is the floor; headless
   (`PETARI_FIXED_SCALE`, Good Egg start), a frame costs 17.4 ms of GPU at
   0.8, 23.2 at 1.0, 27.0 at 1.1 and 32.5 at 1.25.
 - The `sharpening` setting (the panel's FidelityFX CAS switch) composites

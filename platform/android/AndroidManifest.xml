@@ -5,8 +5,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
-    android:versionCode="16"
-    android:versionName="0.1.21-tabletop-mr-test16-strong-tint"
+    android:versionCode="17"
+    android:versionName="0.1.22-tabletop-mr-test17-default-tint"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />

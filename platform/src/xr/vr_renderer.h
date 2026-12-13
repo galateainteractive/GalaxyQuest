@@ -53,7 +53,7 @@ void init();
 //                     size (1.6); the render scale moves between
 //                     min_resolution and this with the GPU load (dynamic
 //                     resolution)
-//   min_resolution    the lowest render scale (0.8; up to 1.25): higher
+//   min_resolution    the lowest render scale (0.7; up to 1.25): higher
 //                     stays sharper, but frames come late when the GPU
 //                     cannot keep up
 //   refresh_rate      display refresh rate, Hz (120: each game frame stays

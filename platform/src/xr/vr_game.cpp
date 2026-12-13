@@ -498,7 +498,7 @@ bool sSpaceWarp = true;       // Application SpaceWarp at 120 Hz
 bool sSuperRes = true;        // Meta Quest Super Resolution (eye at render size)
 bool sSharpen = false;        // AMD FidelityFX CAS in the composite
 float sSharpness = 0.5f;      // its strength, 0..1
-float sMinScale = 0.8f;       // lowest render scale (min_resolution)
+float sMinScale = 0.7f;       // tabletop default: keep water-heavy worlds smooth
 float sViewMargin = 0.0f;     // extra field of view drawn round each eye's in the diorama, as a share of it (view_margin)
 bool sGiantScreen = false;    // this fork opens gameplay as the tabletop diorama
 bool sStereoScreen = false;   // the giant screen's picture as a stereo pair (stereo_screen)
@@ -530,7 +530,7 @@ std::atomic<bool> sSpatialAudio{true};
 std::atomic<float> sSpatialAudioMinVolume{0.15f};
 std::atomic<bool> sPassthroughSky{false};
 std::atomic<float> sPassthroughSkyStrength{0.20f};
-std::atomic<bool> sPassthroughTint{false};
+std::atomic<bool> sPassthroughTint{true};  // tint the real room from the world's palette by default
 std::atomic<float> sPassthroughTintStrength{0.78f};
 std::atomic<float> sPassthroughTintR{0.55f}, sPassthroughTintG{0.62f}, sPassthroughTintB{0.90f};
 uint64_t sPassthroughTintSampleFrame = 0;
@@ -1599,7 +1599,7 @@ int sScaled = kNoScale;
 float& activeScale() { return sScaled == kScreenScale ? sScreenScale : sScale; }
 // Their limits.  The eyes: min_resolution to resolution.  The screen's
 // picture: 1 is all there is to show, and its lowest is three quarters of
-// min_resolution (0.6 at the default 0.8: 1229 pixels across, where the
+// min_resolution (0.525 at the default 0.7: 1075 pixels across, where the
 // display has about 1500 for the giant screen 4.5 m away).
 float scaleMin() { return sScaled == kScreenScale ? fminf(1.0f, fmaxf(0.5f, 0.75f * sMinScale)) : sMinScale; }
 float scaleMax() { return sScaled == kScreenScale ? 1.0f : sResolution; }
