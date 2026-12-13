@@ -119,7 +119,7 @@ come back during play, the game's pause menu is open.
 While the pause menu is open (press the Menu button or X), a VR settings
 panel appears to the right of its buttons, slightly turned towards you. Aim
 the right controller at it and press A or pull the trigger. It holds every
-setting of `petari_vr.ini` (see below) on four tabs: click a tab's name at
+setting of `petari_vr.ini` (see below) on six tabs: click a tab's name at
 the top to open it. **−** and **+** change a value by a step (hold to
 repeat), a switch turns with a click anywhere on its row, and **Defaults**
 puts the settings of the open tab back to their defaults. A setting that
@@ -127,9 +127,9 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 
 **Screen**
 
-- **Giant screen** (on by default) plays the game on a big 16:9 virtual
-  screen from the game's own camera, as on a TV; off, the game is a
-  diorama in front of you.
+- **Giant screen** (off by default in Tabletop MR) plays the game on a big
+  16:9 virtual screen from the game's own camera, as on a TV; off, the game
+  is a diorama in front of you.
 - **Screen distance**: how far away the screen is, 2.5 m to 10 m in steps
   of 0.5 m, 4.5 m by default. Drag the slider or use − and +; the mark
   under the slider is the default. The screen is 5.33 m wide, so it spans
@@ -140,11 +140,12 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   controllers stay lined up with what you see, and their tilt (the Star
   Ball, Ray surfing) is read from the tilted view, so it works lying back
   too. It stays as you set it when you recentre the view.
-- **Passthrough** (off by default) shows your own room around the screen,
+- **Passthrough** (on by default in Tabletop MR) shows your own room around
+  the screen and behind the transparent diorama,
   through the headset's cameras, instead of the dark. It fades in and out
-  as you switch it. With the giant screen off it shows round the screen the
-  diorama gives way to (launch star flights, galaxy intros, cutscenes,
-  menus); the diorama itself fills the whole view with the game's world.
+  as you switch it. The room remains visible through the diorama's unoccupied
+  background, and it also surrounds the virtual screen used by launch star
+  flights, galaxy intros, cutscenes and menus.
   The headset draws the room on every refresh, which takes some of the
   GPU's time.
 - **Stereoscopic 3D** (off by default) shows the screen's picture in
@@ -172,7 +173,7 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 
 **Diorama**
 
-- **Diorama distance**: how far in front of you Mario stands, 0.6 m to 4 m,
+- **Diorama distance**: how far in front of you Mario stands, 0.6 m to 10 m,
   1.5 m by default (slider, or − and + for 10 cm).
 - **Height**: how far below your eyes he stands, 0.8 m by default.
 - **View tilt** (off by default, −20 to 90 degrees in steps of 5): the
@@ -183,6 +184,30 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   playing reclined or lying down. The ground then slopes up away from you.
 - **World size**: the size of the world, 1.0 by default (1.5 is half as big
   again).
+- **Sky background** (off by default) softly restores the current level's
+  rendered sky behind the miniature. It is independent from the room tint
+  and can be enabled only when that more atmospheric background is wanted.
+- **Room color tint** (on by default) keeps the real passthrough image and
+  colours it from the current world's broad palette. A blue-sky galaxy,
+  lava world and green planet therefore give the physical room different
+  moods without replacing it with the game's background.
+- **Static diorama** (on by default) keeps the miniature fixed in physical
+  space instead of following Mario or rotating with planetary gravity. Mario
+  can run on a wall or underneath a planet while remaining upside down from
+  the player's viewpoint. With both grips held, the model can be rotated
+  freely in three dimensions around the stable grabbed pivot.
+- **Align static world** is a one-shot action that rotates the fixed model
+  around Mario until he stands upright again. It does not disable Static
+  Diorama.
+- **Recenter diorama** puts Mario in front of the current headset position at
+  the widest zoom. Large pipe and zone warps request the same recenter
+  automatically.
+
+**Motion**
+
+- **Spatial game audio** (on by default) uses the headset as the listener, so
+  Mario, enemies and world sounds come from their displayed positions. A quiet
+  volume floor keeps distant Mario and gameplay sounds audible.
 - **Follow smoothing** and **Turn smoothing**: how gently the world follows
   Mario and turns with his gravity (the seconds it takes to close half the
   gap; more is gentler), 0.12 s and 0.35 s by default.
@@ -271,6 +296,13 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 - **Hold A to skip**: how long to hold A to skip a cutscene or a dialogue,
   1 s by default; at 0 ("Off") nothing is skipped.
 
+**Level**
+
+- **Galaxy** and **Mission** choose any available destination and scenario.
+- **Load selected level** closes the menu and enters that mission directly.
+  This is intended for testing and exploration; it does not mark the mission
+  complete or otherwise rewrite save progress.
+
 The paused scene behind the menu changes as you change a setting, so you
 can judge it before you carry on. When the menu closes, the settings you
 changed are written to `petari_vr.ini` (each as its own line; the rest of
@@ -280,7 +312,9 @@ defaults).
 ## Comfort settings
 
 Every setting of the VR settings panel is a line of `petari_vr.ini`, next to
-the game data in `/sdcard/Android/data/com.galaxy.quest/files/`. The panel
+the game data in
+`/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/`.
+The panel
 writes it for you; you can also create or edit it yourself, with any of
 these lines. The file is read when the app starts.
 
@@ -355,20 +389,32 @@ super_resolution = 1
 # strength from 0 (least) to 1 (most).
 sharpening = 0
 sharpening_strength = 0.5
-# Play on a giant 16:9 screen from the game's own camera (1, the default)
-# or in the diorama (0), and how far away that screen is, in metres (it is
+# Play on a giant 16:9 screen from the game's own camera (1) or in the
+# diorama (0, the Tabletop MR default), and how far away that screen is (it is
 # 5.33 m wide: 61 degrees across at 4.5 m, 30 degrees at 10 m).
-giant_screen = 1
+giant_screen = 0
 screen_distance = 4.5
 # How far the view is lifted (pitched up round your head), in degrees, on
 # the giant screen and in the diorama (-45 to 90, 0 = off): to play looking
 # straight ahead instead of down, reclined or lying down.
 screen_tilt = 0
 diorama_tilt = 0
-# 1 shows your room around the screen (the headset's passthrough) instead
-# of the dark: the giant screen, or the screen the diorama gives way to for
-# flights and cutscenes; 0 is the default
-passthrough = 0
+# 1 (the Tabletop MR default) shows your room behind the transparent diorama
+# and around virtual screens; 0 uses the virtual background or dark.
+passthrough = 1
+# Keep the model fixed while Mario moves around planetary gravity. Two grips
+# can then rotate it freely in three dimensions. 1 is the default.
+static_diorama = 1
+# Position Mario and world sounds relative to the headset. The minimum volume
+# keeps important distant sounds audible (0 to 0.75).
+spatial_audio = 1
+spatial_audio_min_volume = 0.15
+# Two independent passthrough treatments: restore a soft rendered sky behind
+# the diorama, or keep the real room and colour it from the world's palette.
+passthrough_sky = 0
+passthrough_sky_strength = 0.20
+passthrough_tint = 1
+passthrough_tint_strength = 0.78
 # The screen in stereoscopic 3D (1; 0, the default, shows both eyes the
 # same picture): the giant screen, or the diorama's flights and cutscenes.
 # stereo_depth is how deep it looks (0.25 to 3, "3D depth" on the VR
@@ -397,7 +443,7 @@ turn_with_camera = 0
 high_clocks = 1
 ```
 
-To copy it over: `adb push petari_vr.ini /sdcard/Android/data/com.galaxy.quest/files/`.
+To copy it over: `adb push petari_vr.ini /sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/`.
 
 ## Checking performance
 

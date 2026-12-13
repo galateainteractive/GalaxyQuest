@@ -10,22 +10,23 @@ Technical notes for people working on the port. For playing, see the
   You look around it and lean in with your own head, much like Max Mustard or
   Astro Bot. The camera never becomes first person, and the game camera's
   pitch and roll never move your view.
-- The world follows Mario smoothly, with a small dead zone. Its "up" is
-  against Mario's gravity, so he always stands upright. Its facing stays
-  where it is (the game camera swinging round Mario turned the whole world
-  around the player): the right stick turns it in 45 degree steps behind a
-  short blink, and a new area starts from the game camera's facing. A
-  sudden change of gravity (a switch, a room's wall becoming the floor)
-  also happens behind a blink. The stick follows the diorama rather than
-  the game camera's screen: pushing it forward always moves Mario away from
-  you, even where the game camera turns upside down on small planets.
-  Ordinary jumps don't move the world; it follows once Mario is 0.7 m above
-  where he left the ground.
+- Tabletop MR starts in Static Diorama mode. The model keeps its position and
+  orientation while Mario moves through changing planetary gravity, so he can
+  be seen and controlled on walls or upside down. Headset screen axes are
+  projected through the game's curved-ground movement, and a two-grip gesture
+  freely rotates the model around a stable world-space pivot. Align Mario is a
+  one-shot upright operation; recenter restores Mario in front at the widest
+  zoom, and large same-scene warps request it automatically.
+- With Static Diorama off, the world follows Mario smoothly with a small dead
+  zone. Its "up" follows Mario's gravity so he stays upright. Its facing stays
+  where it is unless the right stick turns it in 45 degree steps behind a
+  short blink. Ordinary jumps do not move the world; it follows once Mario is
+  0.7 m above where he left the ground.
 - A galaxy's opening shots and Mario's flight into it play on the virtual
   screen, like cutscenes (in the diorama they flew the world around you).
 - The giant screen (a switch on the VR settings panel, `giant_screen`)
   plays the whole game on a 16:9 virtual screen from the game's own camera
-  instead of the diorama (the default at first start): 5.33 m wide,
+  instead of the diorama (off by default in Tabletop MR): 5.33 m wide,
   `screen_distance` away (4.5 m by default; a slider on the settings
   panel's Screen tab). The game draws its 16:9 picture
   squeezed into its 640x456 frame (the
@@ -509,7 +510,8 @@ controlled with environment variables:
 
 The VR app takes the same variables from `petari_debug.env` (`NAME=value`
 lines) next to the game data, in
-`/sdcard/Android/data/com.galaxy.quest/files/`, when that file exists:
+`/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/`,
+when that file exists:
 `PETARI_INPUT` then scripts the controllers from boot, and
 `PETARI_SAVE_DIR=<dir>` keeps a test away from the player's saves (files
 copied there with adb need `chmod -R 777`, or the game hangs on a black

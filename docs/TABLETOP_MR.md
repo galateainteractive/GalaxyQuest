@@ -28,15 +28,19 @@ position. Its Tabletop MR additions include:
 - **Recenter diorama** puts Mario in front of the player at the widest zoom.
 - **Static diorama** is enabled by default and stops automatic world
   translation and gravity rotation. In this mode two grips can rotate the
-  miniature freely around Mario, and **Align static world** puts Mario upright
-  again. Sudden pipe and zone warps recenter automatically; the normal
-  Mario-following presentation remains available by turning this option off.
+  miniature freely around Mario. The model does not correct itself when Mario
+  runs around a planet, so the player can deliberately see and control him on
+  a wall or upside down. **Align static world** is the optional one-shot action
+  that puts Mario upright again. Sudden pipe and zone warps recenter
+  automatically; the normal Mario-following presentation remains available by
+  turning this option off.
 - Movement remains headset-relative, including while Mario is underneath a
   planet in static mode.
 - **Spatial game audio** uses the headset as Galaxy's 3D sound listener while
   retaining a quiet floor for distant Mario and world sounds.
 - **Sky background** softly restores the level's rendered sky behind the
-  miniature. It costs an additional small sky pass per eye.
+  miniature. It is optional and off by default because it replaces part of the
+  real-room look and costs an additional small sky pass per eye.
 - **Room color tint** keeps the real passthrough image and applies a native
   Quest colour LUT derived from the current world's scene palette. It is the
   lighter of the two colour treatments, and the two options are independent.

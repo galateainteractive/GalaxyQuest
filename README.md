@@ -37,6 +37,38 @@ game in VR through OpenXR.
 > files, and the few pieces of data its program holds), copy the result to
 > the headset, and the app reads it from there.
 
+## Tabletop MR features
+
+- **A complete mixed-reality diorama, not a level demo.** The original
+  galaxies, missions, physics, enemies, story and saves run natively on the
+  headset while the world appears as a miniature in the player's room.
+- **Static Diorama is the clean-install default.** The miniature remains fixed
+  in physical space instead of automatically following Mario or rotating with
+  planetary gravity. Mario can therefore run along a wall or underneath a
+  planet while the player sees and controls him upside down.
+- **Free tabletop manipulation.** One grip drags the diorama; both grips move,
+  freely rotate and resize it around a stable pivot. Recenter places Mario in
+  front at the widest view, and sudden pipe or zone warps recenter
+  automatically. *Align static world* can turn the model around Mario until he
+  stands upright again.
+- **The original moving presentation remains available.** Turning Static
+  Diorama off makes the world follow Mario and rotate with his changing
+  gravity, as in the upstream GalaxyQuest diorama.
+- **Headset-relative movement and spatial audio.** Movement remains intuitive
+  around every side of a planet, while Mario and world sounds are positioned
+  relative to the listener and retain a quiet minimum volume at long range.
+- **Two independent passthrough treatments.** *Room color tint* keeps the real
+  room visible and borrows the current world's palette; it is enabled by
+  default. The optional *Sky background* instead restores a soft version of
+  the game's rendered sky behind the miniature. Either treatment can be
+  disabled separately.
+- **Direct galaxy and mission selection** is available from the in-headset
+  settings for testing and exploration without changing save progress.
+- **Quest-aware presentation and performance.** Dynamic resolution rises when
+  GPU time permits, protects water-heavy scenes when necessary, and keeps HUD,
+  menu and text layers sharp. A giant virtual screen and stereoscopic 3D remain
+  available for cutscenes or for playing from the original game camera.
+
 ## What's different from the Wii version
 
 | | On the Wii | In this port |
@@ -52,20 +84,21 @@ game in VR through OpenXR.
 
 **The diorama.** Each level is shown at 1/500 scale on an invisible
 tabletop, with Mario about 1.5 m in front of you and a little below eye
-level. The world follows him smoothly and turns with his gravity, so he
-always stands upright, even when running round a tiny planet. You look
+level. On a clean installation the world is static: it stays where you place
+it while Mario can run around every side of a planet, including upside down.
+Two grips freely reorient or resize the model, and movement remains relative
+to the headset. If *Static Diorama* is turned off, the world instead follows
+Mario smoothly and rotates with his gravity so he remains upright. You look
 around with your own head, and the right stick turns the view in 45 degree
-steps. When a wall comes between you and Mario, the part in the way fades
-out. Galaxy intros, launch star flights and a few special views play on a
-big virtual screen (in 3D, and with your room around it, if you switch
-*Stereoscopic 3D* and *Passthrough* on), and the pause menu and the HUD
-float on a panel in front of you.
+steps. When scenery comes between you and Mario, the part in the way fades
+out. Galaxy intros, launch star flights and a few special views play on a big
+virtual screen, while the pause menu and HUD float on a panel in front of you.
 
-**The giant screen.** The game starts on a giant 16:9 screen, from the
-game's own camera, as it did on a TV; switch *Giant screen* off in the VR
-settings (next to the pause menu) for the diorama. The settings panel also
-sets how far away the screen is: 4.5 m by default, farther for a TV seen
-from the couch, nearer for a cinema. Switch *Stereoscopic 3D* on there and
+**The giant screen.** The game starts as the mixed-reality diorama. Turn
+*Giant screen* on in the VR settings to play the whole game on a 16:9 screen
+from the original game camera, as on a TV. The settings panel also sets how
+far away the screen is: 4.5 m by default, farther for a TV seen from the
+couch, nearer for a cinema. Switch *Stereoscopic 3D* on there and
 each eye gets its own picture, as in a 3D cinema: the game's world gets
 real depth, far behind the screen and out in front of it (*3D depth* sets
 how much). Switch *Passthrough* on to see your own room around the screen
@@ -333,8 +366,9 @@ opens the pause menu and its Tabletop MR settings.
 ### Where the game files go
 
 The app reads the game from its own storage folder on the headset,
-`/sdcard/Android/data/com.galaxy.quest/files/game`, and keeps its saves
-in its private storage. No path on your computer is built into it:
+`/sdcard/Android/data/com.galateainteractive.galaxyquest.tabletopmr/files/game`,
+and keeps its saves in its private storage. No path on your computer is built
+into it:
 `tools/push_data.py` copies the converted files to that folder, from
 wherever you converted them.
 

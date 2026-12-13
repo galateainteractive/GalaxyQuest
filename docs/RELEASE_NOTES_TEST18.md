@@ -8,13 +8,17 @@ Meta Quest 3 and Quest 3S.
 - Transparent room-scale Super Mario Galaxy diorama with grab, scale, zoom,
   recenter and static-world controls.
 - Static Diorama is now the clean-install default. Mario is placed in front at
-  the widest zoom, and large pipe or zone warps trigger an automatic recenter.
-  The original moving presentation remains available by disabling Static
-  Diorama in the in-game VR menu.
-- Headset-relative movement and spatial game audio.
+  the widest zoom, and the miniature stays fixed while Mario runs around the
+  full gravity of a planet, including walls and its underside. Two grips can
+  freely reorient it, **Align static world** can put Mario upright on demand,
+  and large pipe or zone warps trigger an automatic recenter. The original
+  moving presentation remains available by disabling Static Diorama.
+- Headset-relative movement and spatial game audio, with distance attenuation
+  and a quiet minimum volume for far-away Mario and world sounds.
 - Direct level and mission selection for testing.
-- Optional rendered sky and passthrough room tint; room tint is enabled by
-  default and follows each world's palette.
+- Two independent passthrough treatments: an optional rendered sky background,
+  and a real-room colour tint that is enabled by default and follows each
+  world's palette. Either can be turned off separately.
 - Dynamic resolution with a `0.70` default floor and special handling for
   water-heavy scenes.
 - Restyled self-contained Windows installer for a user-owned ISO, RVZ, WBFS,
