@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Desktop installer. Includes Python, DolphinTool, the APK and adb.
 
-Run from source: python tools/install.py (APK in out/GalaxyQuest.apk).
-Build: python tools/build_installer.py --apk out/GalaxyQuest.apk --dolphin-tool PATH
+Run from source: python tools/install.py (APK in out/GalaxyQuest-Tabletop-MR.apk).
+Build: python tools/build_installer.py --apk out/GalaxyQuest-Tabletop-MR.apk --dolphin-tool PATH
 """
 import multiprocessing
 
@@ -35,6 +35,9 @@ import push_data
 DEVELOPER_HELP = 'https://developers.meta.com/horizon/documentation/android-apps/enable-developer-mode/'
 GIB = 1024 ** 3
 DISC_EXTENSIONS = {'.iso', '.rvz', '.wbfs', '.gcz', '.wia', '.ciso'}
+PRODUCT_NAME = 'GalaxyQuest Tabletop MR'
+INSTALLER_NAME = PRODUCT_NAME + ' Installer'
+APK_NAME = 'GalaxyQuest-Tabletop-MR.apk'
 
 
 class InstallError(Exception):
@@ -52,7 +55,7 @@ def cache_dir():
         base = Path.home() / 'Library' / 'Caches'
     else:
         base = Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
-    return base / 'GalaxyQuest'
+    return base / 'GalaxyQuest-Tabletop-MR'
 
 
 def find_adb():
@@ -65,18 +68,18 @@ def find_adb():
     try:
         return push_data.find_adb()
     except SystemExit:
-        raise InstallError('Connection tools are missing. Use a packaged GalaxyQuest installer, '
-                           'or put the Android platform-tools folder next to this launcher.') from None
+        raise InstallError(('Connection tools are missing. Use a packaged %s, '
+                            'or put the Android platform-tools folder next to this launcher.') % INSTALLER_NAME) from None
 
 
 def find_apk():
-    bundled = assets_dir() / 'GalaxyQuest.apk'
+    bundled = assets_dir() / APK_NAME
     beside = Path(sys.executable).parent if getattr(sys, 'frozen', False) else HERE.parent / 'out'
-    for candidate in (bundled, beside / 'GalaxyQuest.apk'):
+    for candidate in (bundled, beside / APK_NAME):
         if candidate.is_file():
             return candidate
-    raise InstallError('GalaxyQuest.apk is missing. Use a packaged installer, '
-                       'or put GalaxyQuest.apk in the out folder when running from source.')
+    raise InstallError('%s is missing. Use a packaged installer, '
+                       'or put it in the out folder when running from source.' % APK_NAME)
 
 
 def find_dolphin_tool():
@@ -91,8 +94,8 @@ def find_dolphin_tool():
         found = shutil.which(name)
         if found:
             return found
-    raise InstallError('The disc extraction tool is missing. Use the complete GalaxyQuest installer '
-                       'with DolphinTool included, or select an already extracted game folder.')
+    raise InstallError(('The disc extraction tool is missing. Use the complete %s '
+                        'with DolphinTool included, or select an already extracted game folder.') % INSTALLER_NAME)
 
 
 def game_copy(path):
@@ -266,8 +269,8 @@ def install_game(game, selected, movies, status, confirm=None):
     if not is_known_headset(manufacturer, brand, model):
         device = '%s (%s)' % (model or 'unknown model', manufacturer or 'unknown maker')
         if confirm is None or not confirm(
-                'The selected device is %s, which is not a headset GalaxyQuest is known to run on.\n\n'
-                'Install to it anyway? Choose No if this is a phone or a tablet.' % device):
+                'The selected device is %s, which is not a headset %s is known to run on.\n\n'
+                'Install to it anyway? Choose No if this is a phone or a tablet.' % (device, PRODUCT_NAME)):
             raise InstallError('The selected device is %s, not a known headset. '
                                'Disconnect other Android devices and select your headset.' % device)
         print('Installing to an unknown device, as confirmed.', flush=True)
@@ -295,7 +298,7 @@ def install_game(game, selected, movies, status, confirm=None):
                                '(about %.1f GB). Free space and retry.' % ((size * 2 + 512 * 1024 ** 2) / GIB))
         if shutil.disk_usage(scratch).free < size + 512 * 1024 ** 2:
             raise InstallError('The computer needs another %.1f GB to pack the converted game.' % (size / GIB))
-        status('Installing GalaxyQuest...', 67)
+        status('Installing %s...' % PRODUCT_NAME, 67)
         print(run_adb(adb, 'install', '--no-incremental', '-r', str(apk), serial=serial), flush=True)
 
         def copying(message):
@@ -308,7 +311,7 @@ def install_game(game, selected, movies, status, confirm=None):
 
         push_data.copy_data(str(cooked), adb=adb, serial=serial,
                             progress=copying, temp_dir=str(scratch))
-    status('Installed! Open GalaxyQuest on your headset (Quest: Library > Unknown Sources).', 100)
+    status('Installed! Open %s on your headset (Quest: Library > Unknown Sources).' % PRODUCT_NAME, 100)
 
 
 def self_test():
@@ -318,7 +321,7 @@ def self_test():
     with tempfile.TemporaryDirectory() as scratch:
         src = Path(scratch) / 'input.txt'
         dst = Path(scratch) / 'output.txt'
-        src.write_text('GalaxyQuest installer worker test', encoding='utf-8')
+        src.write_text(INSTALLER_NAME + ' worker test', encoding='utf-8')
         with concurrent.futures.ProcessPoolExecutor(max_workers=2,
                 mp_context=multiprocessing.get_context('spawn')) as pool:
             stats, notes, error = pool.submit(cook.process, (str(src), str(dst), 'copy')).result(timeout=60)
@@ -338,43 +341,44 @@ class Installer:
         self.root, self.events = root, queue.Queue()
         self.busy = False
         self.allow_unknown = allow_unknown
-        root.title('GalaxyQuest installer')
+        root.title(INSTALLER_NAME)
         root.geometry('760x560')
         root.minsize(650, 510)
         root.protocol('WM_DELETE_WINDOW', self.close)
         panel = ttk.Frame(root, padding=24)
         panel.pack(fill='both', expand=True)
         panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(12, weight=1)
-        ttk.Label(panel, text='Install GalaxyQuest', font=('', 22, 'bold')).grid(row=0, column=0, sticky='w')
+        panel.rowconfigure(13, weight=1)
+        ttk.Label(panel, text='Galatea Diorama Mods', font=('', 10, 'bold')).grid(row=0, column=0, sticky='w')
+        ttk.Label(panel, text='Install ' + PRODUCT_NAME, font=('', 22, 'bold')).grid(row=1, column=0, sticky='w', pady=(3, 0))
         ttk.Label(panel, text='Choose your game copy, connect your headset, then click Install.',
-                  wraplength=670).grid(row=1, column=0, columnspan=2, sticky='w', pady=(6, 16))
-        ttk.Label(panel, text='Your Super Mario Galaxy copy (ISO, RVZ or WBFS)').grid(row=2, column=0, sticky='w')
+                  wraplength=670).grid(row=2, column=0, columnspan=2, sticky='w', pady=(6, 16))
+        ttk.Label(panel, text='Your Super Mario Galaxy copy (ISO, RVZ or WBFS)').grid(row=3, column=0, sticky='w')
         self.folder = tk.StringVar()
         self.folder_entry = ttk.Entry(panel, textvariable=self.folder)
-        self.folder_entry.grid(row=3, column=0, sticky='ew', pady=(4, 12))
+        self.folder_entry.grid(row=4, column=0, sticky='ew', pady=(4, 12))
         self.browse = ttk.Button(panel, text='Browse...', command=self.pick_game)
-        self.browse.grid(row=3, column=1, padx=(8, 0), pady=(4, 12))
+        self.browse.grid(row=4, column=1, padx=(8, 0), pady=(4, 12))
         self.movies = tk.BooleanVar(value=True)
         self.movies_check = ttk.Checkbutton(panel, text='Include opening and ending movies (recommended)', variable=self.movies)
         self.folder_button = ttk.Button(panel, text='Use an already extracted folder...', command=self.pick_folder)
-        self.folder_button.grid(row=4, column=0, columnspan=2, sticky='w', pady=(0, 12))
-        self.movies_check.grid(row=5, column=0, columnspan=2, sticky='w')
-        ttk.Label(panel, text='Headset (developer mode and USB debugging must be enabled)').grid(row=6, column=0, sticky='w', pady=(16, 4))
+        self.folder_button.grid(row=5, column=0, columnspan=2, sticky='w', pady=(0, 12))
+        self.movies_check.grid(row=6, column=0, columnspan=2, sticky='w')
+        ttk.Label(panel, text='Headset (developer mode and USB debugging must be enabled)').grid(row=7, column=0, sticky='w', pady=(16, 4))
         self.device = tk.StringVar()
         self.devices = ttk.Combobox(panel, textvariable=self.device, state='readonly')
-        self.devices.grid(row=7, column=0, sticky='ew')
+        self.devices.grid(row=8, column=0, sticky='ew')
         self.refresh_button = ttk.Button(panel, text='Refresh', command=self.refresh)
-        self.refresh_button.grid(row=7, column=1, padx=(8, 0))
-        ttk.Button(panel, text='Developer mode help', command=lambda: webbrowser.open(DEVELOPER_HELP)).grid(row=8, column=0, sticky='w', pady=(4, 12))
+        self.refresh_button.grid(row=8, column=1, padx=(8, 0))
+        ttk.Button(panel, text='Developer mode help', command=lambda: webbrowser.open(DEVELOPER_HELP)).grid(row=9, column=0, sticky='w', pady=(4, 12))
         self.install_button = ttk.Button(panel, text='Install', command=self.start)
-        self.install_button.grid(row=9, column=0, sticky='w', pady=(0, 8))
+        self.install_button.grid(row=10, column=0, sticky='w', pady=(0, 8))
         self.status = tk.StringVar(value='Ready. Your game will be converted and copied to the headset.')
-        ttk.Label(panel, textvariable=self.status, wraplength=670).grid(row=10, column=0, columnspan=2, sticky='w')
+        ttk.Label(panel, textvariable=self.status, wraplength=670).grid(row=11, column=0, columnspan=2, sticky='w')
         self.bar = ttk.Progressbar(panel, maximum=100)
-        self.bar.grid(row=11, column=0, columnspan=2, sticky='ew', pady=(8, 10))
+        self.bar.grid(row=12, column=0, columnspan=2, sticky='ew', pady=(8, 10))
         self.log = tk.Text(panel, height=6, state='disabled', wrap='word')
-        self.log.grid(row=12, column=0, columnspan=2, sticky='nsew')
+        self.log.grid(row=13, column=0, columnspan=2, sticky='nsew')
         self.root.after(100, self.drain)
         self.root.after(200, self.refresh)
 
@@ -430,8 +434,8 @@ class Installer:
             log_path = logs / ('install-%s.log' % stamp)
             with log_path.open('w', encoding='utf-8', buffering=1) as stream:
                 with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
-                    print('GalaxyQuest installer\nPython: %s\nGame: %s\nMovies: %s' %
-                          (sys.version, folder, movies), flush=True)
+                    print('%s\nPython: %s\nGame: %s\nMovies: %s' %
+                          (INSTALLER_NAME, sys.version, folder, movies), flush=True)
                     try:
                         install_game(folder, selected, movies,
                                      lambda text, percent: self.events.put(('progress', text, percent)),
@@ -508,8 +512,8 @@ class Installer:
                         self.status.set('Installation stopped. Fix the issue below and click Install to retry.')
                         self.messagebox.showerror('Installation stopped', event[1] + '\n\nLog: ' + log_path)
                     else:
-                        self.messagebox.showinfo('GalaxyQuest installed',
-                            'Open GalaxyQuest on your headset (Quest: Library > Unknown Sources).\n\nLog: ' + log_path)
+                        self.messagebox.showinfo(PRODUCT_NAME + ' installed',
+                            'Open %s on your headset (Quest: Library > Unknown Sources).\n\nLog: %s' % (PRODUCT_NAME, log_path))
         except queue.Empty:
             pass
         self.root.after(100, self.drain)

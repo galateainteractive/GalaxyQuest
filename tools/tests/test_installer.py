@@ -16,6 +16,11 @@ import push_data
 
 
 class InstallerTests(unittest.TestCase):
+    def test_tabletop_product_identity_and_destination(self):
+        self.assertEqual(install.PRODUCT_NAME, 'GalaxyQuest Tabletop MR')
+        self.assertEqual(install.APK_NAME, 'GalaxyQuest-Tabletop-MR.apk')
+        self.assertEqual(push_data.PACKAGE, 'com.galateainteractive.galaxyquest.tabletopmr')
+
     def test_folder_picker_accepts_root_and_data_with_spaces(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'My extracted game'

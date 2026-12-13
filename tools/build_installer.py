@@ -2,7 +2,7 @@
 """Build a desktop installer; users need no Python, Dolphin or adb.
 
     python -m pip install -r tools/installer-requirements.txt
-    python tools/build_installer.py --apk out/GalaxyQuest.apk --dolphin-tool PATH
+    python tools/build_installer.py --apk out/GalaxyQuest-Tabletop-MR.apk --dolphin-tool PATH
 
 Downloads Google's platform-tools unless --platform-tools points to an
 existing folder. The APK is explicitly supplied so it matches the release.
@@ -105,12 +105,12 @@ def main():
     elif not (assets / 'platform-tools' / adb_name).is_file():
         archive = build / 'platform-tools.zip'
         print('Downloading Android platform-tools from Google...', flush=True)
-        request = urllib.request.Request(DOWNLOADS[sys.platform], headers={'User-Agent': 'GalaxyQuest-Installer-Builder'})
+        request = urllib.request.Request(DOWNLOADS[sys.platform], headers={'User-Agent': 'GalaxyQuest-Tabletop-MR-Installer-Builder'})
         with urllib.request.urlopen(request, timeout=120) as src, archive.open('wb') as dst:
             shutil.copyfileobj(src, dst)
         extract_tools(archive, assets)
-    shutil.copyfile(apk, assets / 'GalaxyQuest.apk')
-    shutil.copyfile(REPO / 'LICENSE', assets / 'GalaxyQuest-LICENSE.txt')
+    shutil.copyfile(apk, assets / 'GalaxyQuest-Tabletop-MR.apk')
+    shutil.copyfile(REPO / 'LICENSE', assets / 'GalaxyQuest-Tabletop-MR-LICENSE.txt')
     shutil.copyfile(REPO / 'THIRD_PARTY_NOTICES.md', assets / 'THIRD_PARTY_NOTICES.md')
     for license_name in ('LICENSE_PYTHON.txt', 'LICENSE.txt', 'LICENSE'):
         python_license = Path(sys.base_prefix) / license_name
@@ -119,7 +119,7 @@ def main():
             break
 
     dist = build / 'dist'
-    name = 'GalaxyQuest-Installer'
+    name = 'GalaxyQuest-Tabletop-MR-Installer'
     command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--noupx',
                '--name', name, '--distpath', str(dist), '--workpath', str(build / 'work'),
                '--specpath', str(build), '--paths', str(REPO / 'tools'),
@@ -127,11 +127,19 @@ def main():
                '--add-binary', str(dolphin) + ':assets/dolphin']
     if sys.platform == 'darwin':
         # A normal .app avoids repeatedly unpacking a large onefile app on macOS.
-        command += ['--onedir', '--windowed', '--osx-bundle-identifier', 'com.galaxy.quest.installer']
+        command += [
+            '--onedir',
+            '--windowed',
+            '--osx-bundle-identifier',
+            'com.galateainteractive.galaxyquest.tabletopmr.installer',
+        ]
     else:
         command += ['--onefile']
         if sys.platform == 'win32':
             command += ['--windowed']
+            icon = REPO / 'tools' / 'installer-icon.ico'
+            if icon.is_file():
+                command += ['--icon', str(icon)]
     command.append(str(REPO / 'tools' / 'install.py'))
     env = os.environ.copy()
     env['PYINSTALLER_CONFIG_DIR'] = str(build / 'cache')
@@ -153,7 +161,7 @@ def main():
     release = REPO / 'out' / 'installers'
     release.mkdir(parents=True, exist_ok=True)
     suffix = '-' + args.output_suffix if args.output_suffix else ''
-    basename = release / ('GalaxyQuest-Installer-%s-%s%s' % (system, arch, suffix))
+    basename = release / ('GalaxyQuest-Tabletop-MR-Installer-%s-%s%s' % (system, arch, suffix))
     if sys.platform == 'win32':
         artifact = basename.with_suffix('.exe')
         shutil.copyfile(executable, artifact)

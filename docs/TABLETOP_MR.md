@@ -49,8 +49,16 @@ may need a lower floor than ordinary planets.
 
 The test package is
 `com.galateainteractive.galaxyquest.tabletopmr`, separate from the upstream
-`com.galaxy.quest`, so both APKs can remain installed. Install the APK, then
-copy the converted game data with:
+`com.galaxy.quest`, so both APKs can remain installed. The self-contained
+Windows installer accepts a user-owned ISO, RVZ, WBFS or an already extracted
+disc folder, converts it, installs the APK and copies the result to the Quest:
+
+```text
+GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe
+```
+
+For a manual installation, install the APK and then copy converted game data
+with:
 
 ```text
 python tools/push_data.py PATH_TO_CONVERTED_GAME
