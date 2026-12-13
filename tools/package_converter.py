@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Packs the scripts a player needs into one zip for the release page.
 
-  python tools/package_converter.py [output zip]   (default: out/GalaxyQuest-converter.zip)
+  python tools/package_converter.py [output zip]
+  (default: out/GalaxyQuest-Tabletop-MR-converter.zip)
 
 To play, nobody needs the source: the APK and this zip are enough.  The zip
 holds the disc converter (tools/cook/cook.py with the modules it imports),
@@ -20,18 +21,18 @@ import sys
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = 'GalaxyQuest-converter'
+FOLDER = 'GalaxyQuest-Tabletop-MR-converter'
 ENTRY_POINTS = ['tools/cook/cook.py', 'tools/push_data.py', 'tools/saves.py']
 # Where the entry points look for their modules (cook.py's sys.path).
 MODULE_DIRS = ['tools/cook', 'tools']
 
 README = """\
-GalaxyQuest converter
-=====================
+GalaxyQuest Tabletop MR converter
+=================================
 
 These scripts turn your own extracted Super Mario Galaxy disc into the files
-the GalaxyQuest app reads, and copy them to the headset.  They need Python
-3.8 or newer and nothing else.
+the GalaxyQuest Tabletop MR app reads, and copy them to the headset. They need
+Python 3.8 or newer and nothing else.
 
 The commands below write "python".  On Windows type "py" instead (for
 example: py tools/cook/cook.py extracted cooked --with-movies); on macOS
@@ -50,7 +51,8 @@ Windows: click in File Explorer's address bar, type cmd, press Enter).
    less): the game skips them.
 
 3. Copy them to the headset, connected over USB, with adb (the Android
-   platform tools) installed and GalaxyQuest.apk already on the headset:
+   platform tools) installed and GalaxyQuest-Tabletop-MR.apk already on the
+   headset:
 
        python tools/push_data.py cooked
 
@@ -70,9 +72,11 @@ them.  To keep a copy on the computer, or to move them to another headset:
        python tools/saves.py backup
        python tools/saves.py restore GalaxyQuest-saves-<date>.tar
 
-(restore on the headset they go to, with GalaxyQuest installed there).
+(restore on the headset they go to, with GalaxyQuest Tabletop MR installed
+there).
 
-The full instructions: https://github.com/bigmak94/GalaxyQuest#installing
+The full instructions:
+https://github.com/galateainteractive/GalaxyQuest#installing
 """
 
 
@@ -108,7 +112,8 @@ def needed_files():
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'out', 'GalaxyQuest-converter.zip')
+    out = (sys.argv[1] if len(sys.argv) > 1 else
+           os.path.join(REPO, 'out', 'GalaxyQuest-Tabletop-MR-converter.zip'))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     files = needed_files()
 
@@ -119,7 +124,11 @@ def main():
         z.writestr(info, data)
 
     with zipfile.ZipFile(out, 'w') as z:
-        add(z, 'README.txt', README.replace('\n', '\r\n').encode('utf-8'))  # Notepad's line ends
+        # Normalize the source file's platform line endings before making the
+        # Notepad-friendly README. This keeps Windows builds from producing
+        # CR-CR-LF blank lines.
+        readme = README.replace('\r\n', '\n').replace('\n', '\r\n')
+        add(z, 'README.txt', readme.encode('utf-8'))
         for path in files:
             with open(os.path.join(REPO, path), 'rb') as f:
                 add(z, path, f.read().replace(b'\r\n', b'\n'), executable=path in ENTRY_POINTS)

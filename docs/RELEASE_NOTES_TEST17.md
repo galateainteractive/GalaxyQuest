@@ -1,0 +1,45 @@
+# GalaxyQuest Tabletop MR 0.1.22 test 17
+
+This is a pre-release of the Galatea Diorama Mods mixed-reality edition for
+Meta Quest 3 and Quest 3S.
+
+## Highlights
+
+- Transparent room-scale Super Mario Galaxy diorama with grab, scale, zoom,
+  recenter and static-world controls.
+- Headset-relative movement and spatial game audio.
+- Direct level and mission selection for testing.
+- Optional rendered sky and passthrough room tint; room tint is enabled by
+  default and follows each world's palette.
+- Dynamic resolution with a `0.70` default floor and special handling for
+  water-heavy scenes.
+- Self-contained Windows installer for a user-owned ISO, RVZ, WBFS or
+  extracted disc folder.
+
+## Install
+
+Use `GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe` on Windows, or
+follow the manual instructions in the repository. The installer includes the
+APK and required open-source tools. It does not include Super Mario Galaxy or
+any Nintendo game data.
+
+This build uses the separate Android package
+`com.galateainteractive.galaxyquest.tabletopmr`, so it can remain installed
+beside the upstream GalaxyQuest app.
+
+## Credits and licenses
+
+The Tabletop MR concept, direction and testing are by Galatea Interactive and
+the implementation was developed in collaboration with OpenAI Codex, on top
+of the original GalaxyQuest native VR port. GalaxyQuest builds on the Petari
+decompilation by SMGCommunity. DolphinTool, AMD FidelityFX CAS, Inter, Khronos
+OpenXR and Android NDK components retain their respective licenses.
+
+See `LICENSE`, `decomp/LICENSE-Petari.txt` and `THIRD_PARTY_NOTICES.md`. The
+installer contains the applicable project, Python and Dolphin license files.
+Its DolphinTool build corresponds to
+[`f84df02055ab9610feec48e65648cac5a3c098fa`](https://github.com/dolphin-emu/dolphin/tree/f84df02055ab9610feec48e65648cac5a3c098fa),
+with recursive submodules as recorded by the installer build workflow.
+
+Super Mario Galaxy, Mario and their logos are trademarks of Nintendo. This is
+an unofficial fan project, not affiliated with or endorsed by Nintendo.
