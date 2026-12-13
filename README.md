@@ -120,6 +120,15 @@ Super Resolution (plus optional AMD FidelityFX CAS sharpening) keeps the
 picture crisp. The HUD, menus and texts are separate layers, sharp at any
 resolution.
 
+Some galaxies with large oceans are currently heavier than the rest of the
+game. The renderer lowers its resolution automatically when the GPU is busy,
+but if an ocean stage still feels uneven, open the Tabletop MR menu with X or
+Menu, select the **Picture** tab and lower **Lowest resolution** from its
+default `0.70`. `0.65` is a good first step; `0.50` gives the GPU substantially
+more room at the cost of a softer world image. This setting is only the
+dynamic quality floor: the resolution still rises again whenever the scene
+has enough GPU time. Further optimization of water-heavy stages is planned.
+
 **Everything else is the original game.** Levels, physics, enemies, music,
 story and saves all come from the game's own code and your own game files.
 
@@ -493,6 +502,9 @@ of them). Known gaps:
 - The HOME menu is not implemented; the Meta button takes its place.
 - The sun's lens flare doesn't show (it reads the picture back, which the
   port's renderer can't).
+- Galaxies with large oceans can be more demanding than ordinary planets.
+  Dynamic resolution helps, and **Picture > Lowest resolution** can be lowered
+  manually for smoother play while water-stage optimization continues.
 - The Japanese and Korean discs (which would run in their own language)
   have not been tested.
 

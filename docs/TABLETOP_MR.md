@@ -51,7 +51,10 @@ position. Its Tabletop MR additions include:
 Rendering uses dynamic resolution. **Lowest resolution** is the quality floor;
 the renderer raises resolution again when GPU time permits. Water-heavy worlds
 may need a lower floor than ordinary planets. A clean installation starts at
-`0.70`.
+`0.70`. If a galaxy with a large ocean still feels uneven, open the **Picture**
+tab and try `0.65`, or `0.50` when maximum smoothness matters more than image
+sharpness. The value is only a floor, so lighter scenes can still render above
+it. Further optimization of water-heavy stages is planned.
 
 ## Installing beside standalone GalaxyQuest
 
