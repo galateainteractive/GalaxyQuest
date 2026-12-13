@@ -1,4 +1,4 @@
-# GalaxyQuest Tabletop MR 0.1.23 test 18
+# Super Mario Galaxy Diorama MR 0.1.23 test 18
 
 This is a pre-release of the Galatea Diorama Mods mixed-reality edition for
 Meta Quest 3 and Quest 3S.
@@ -27,7 +27,7 @@ Meta Quest 3 and Quest 3S.
 
 ## Install
 
-Use `GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe` on Windows, or
+Use `Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe` on Windows, or
 follow the manual instructions in the repository. The installer includes the
 APK and required open-source tools. It does not include Super Mario Galaxy or
 any Nintendo game data.
@@ -38,7 +38,7 @@ beside the upstream GalaxyQuest app.
 
 ## Credits and licenses
 
-The Tabletop MR concept, direction and testing are by Galatea Interactive and
+The Diorama MR concept, direction and testing are by Galatea Interactive and
 the implementation was developed in collaboration with OpenAI Codex, on top
 of the original GalaxyQuest native VR port. GalaxyQuest builds on the Petari
 decompilation by SMGCommunity. DolphinTool, AMD FidelityFX CAS, Inter, Khronos

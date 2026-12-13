@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backs up the app's saves to the computer, or puts a backup back.
 
-  python tools/saves.py backup [file]     (default: GalaxyQuest-saves-<date>.tar)
+  python tools/saves.py backup [file]     (default: Super-Mario-Galaxy-Diorama-MR-saves-<date>.tar)
   python tools/saves.py restore file
 
 The saves live in the app's private storage on the headset, which only the
@@ -99,7 +99,7 @@ def restore(command, path):
     current = read_saves(command)
     if current is not None:
         keep = os.path.join(os.path.dirname(os.path.abspath(path)),
-                            'GalaxyQuest-saves-replaced-%s.tar' % time.strftime('%Y%m%d-%H%M%S'))
+                            'Super-Mario-Galaxy-Diorama-MR-saves-replaced-%s.tar' % time.strftime('%Y%m%d-%H%M%S'))
         with open(keep, 'wb') as f:
             f.write(current)
         print('the headset\'s saves until now: %s' % keep)
@@ -123,7 +123,7 @@ def main():
     args = ap.parse_args()
     command = headset(find_adb(), args.serial)
     if args.action == 'backup':
-        backup(command, args.file or 'GalaxyQuest-saves-%s.tar' % time.strftime('%Y%m%d-%H%M%S'))
+        backup(command, args.file or 'Super-Mario-Galaxy-Diorama-MR-saves-%s.tar' % time.strftime('%Y%m%d-%H%M%S'))
     else:
         if not args.file:
             sys.exit('which backup? python tools/saves.py restore <file>')

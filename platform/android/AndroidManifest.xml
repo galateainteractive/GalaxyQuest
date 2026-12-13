@@ -6,7 +6,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
     android:versionCode="18"
-    android:versionName="0.1.23-tabletop-mr-test18-static-default"
+    android:versionName="0.1.23-diorama-mr-test18-static-default"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />
@@ -47,7 +47,7 @@
     <!-- The icon and banner (res/) are the app's picture in the headset's
          library. -->
     <application
-        android:label="GalaxyQuest Tabletop MR"
+        android:label="Super Mario Galaxy Diorama MR"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:hasCode="false"

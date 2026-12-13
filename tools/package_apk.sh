@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packages build-android/*.so and the app's pictures (platform/android/res)
-# into a signed APK (no Gradle needed): out/GalaxyQuest-Tabletop-MR.apk. Run
+# into a signed APK (no Gradle needed): out/Super-Mario-Galaxy-Diorama-MR.apk. Run
 # ./build_android.sh first.
 # Needs the Android SDK (build-tools and platforms/android-36 or another
 # android-3x) and a JDK; see tools/env.sh for how they are found.
@@ -63,11 +63,11 @@ PY
 "$BT/zipalign$EXE" -f -p 16 $OUT/base.apk $OUT/aligned.apk
 if [ -n "$IS_WINDOWS" ]; then
   cmd //c "$(cygpath -w "$BT/apksigner.bat")" sign --ks "$(cygpath -w $KEYSTORE)" --ks-pass pass:android --key-pass pass:android \
-    --out "$(cygpath -w $OUT/GalaxyQuest-Tabletop-MR.apk)" "$(cygpath -w $OUT/aligned.apk)"
+    --out "$(cygpath -w $OUT/Super-Mario-Galaxy-Diorama-MR.apk)" "$(cygpath -w $OUT/aligned.apk)"
 else
-  "$BT/apksigner" sign --ks $KEYSTORE --ks-pass pass:android --key-pass pass:android --out $OUT/GalaxyQuest-Tabletop-MR.apk $OUT/aligned.apk
+  "$BT/apksigner" sign --ks $KEYSTORE --ks-pass pass:android --key-pass pass:android --out $OUT/Super-Mario-Galaxy-Diorama-MR.apk $OUT/aligned.apk
 fi
 rm -f $OUT/base.apk $OUT/aligned.apk $OUT/res.zip
-echo "built $OUT/GalaxyQuest-Tabletop-MR.apk ($(wc -c < $OUT/GalaxyQuest-Tabletop-MR.apk) bytes)"
+echo "built $OUT/Super-Mario-Galaxy-Diorama-MR.apk ($(wc -c < $OUT/Super-Mario-Galaxy-Diorama-MR.apk) bytes)"
 # An incremental install only unpacks the .so files, not wrap.sh.
-echo "install with: adb install --no-incremental -r $OUT/GalaxyQuest-Tabletop-MR.apk"
+echo "install with: adb install --no-incremental -r $OUT/Super-Mario-Galaxy-Diorama-MR.apk"

@@ -336,7 +336,7 @@ void initInstance(App& a) {
 
     XrInstanceCreateInfo ci{XR_TYPE_INSTANCE_CREATE_INFO};
     ci.next = &androidInfo;
-    strcpy(ci.applicationInfo.applicationName, "GalaxyQuest Tabletop MR");
+    strcpy(ci.applicationInfo.applicationName, "Super Mario Galaxy Diorama MR");
     ci.applicationInfo.applicationVersion = 1;
     strcpy(ci.applicationInfo.engineName, "Petari");
     ci.applicationInfo.engineVersion = 1;

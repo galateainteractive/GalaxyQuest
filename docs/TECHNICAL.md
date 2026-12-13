@@ -10,7 +10,7 @@ Technical notes for people working on the port. For playing, see the
   You look around it and lean in with your own head, much like Max Mustard or
   Astro Bot. The camera never becomes first person, and the game camera's
   pitch and roll never move your view.
-- Tabletop MR starts in Static Diorama mode. The model keeps its position and
+- Diorama MR starts in Static Diorama mode. The model keeps its position and
   orientation while Mario moves through changing planetary gravity, so he can
   be seen and controlled on walls or upside down. Headset screen axes are
   projected through the game's curved-ground movement, and a two-grip gesture
@@ -26,7 +26,7 @@ Technical notes for people working on the port. For playing, see the
   screen, like cutscenes (in the diorama they flew the world around you).
 - The giant screen (a switch on the VR settings panel, `giant_screen`)
   plays the whole game on a 16:9 virtual screen from the game's own camera
-  instead of the diorama (off by default in Tabletop MR): 5.33 m wide,
+  instead of the diorama (off by default in Diorama MR): 5.33 m wide,
   `screen_distance` away (4.5 m by default; a slider on the settings
   panel's Screen tab). The game draws its 16:9 picture
   squeezed into its 640x456 frame (the

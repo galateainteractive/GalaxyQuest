@@ -2,7 +2,7 @@
 """Packs the scripts a player needs into one zip for the release page.
 
   python tools/package_converter.py [output zip]
-  (default: out/GalaxyQuest-Tabletop-MR-converter.zip)
+  (default: out/Super-Mario-Galaxy-Diorama-MR-converter.zip)
 
 To play, nobody needs the source: the APK and this zip are enough.  The zip
 holds the disc converter (tools/cook/cook.py with the modules it imports),
@@ -21,17 +21,17 @@ import sys
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = 'GalaxyQuest-Tabletop-MR-converter'
+FOLDER = 'Super-Mario-Galaxy-Diorama-MR-converter'
 ENTRY_POINTS = ['tools/cook/cook.py', 'tools/push_data.py', 'tools/saves.py']
 # Where the entry points look for their modules (cook.py's sys.path).
 MODULE_DIRS = ['tools/cook', 'tools']
 
 README = """\
-GalaxyQuest Tabletop MR converter
+Super Mario Galaxy Diorama MR converter
 =================================
 
 These scripts turn your own extracted Super Mario Galaxy disc into the files
-the GalaxyQuest Tabletop MR app reads, and copy them to the headset. They need
+the Super Mario Galaxy Diorama MR app reads, and copy them to the headset. They need
 Python 3.8 or newer and nothing else.
 
 The commands below write "python".  On Windows type "py" instead (for
@@ -51,7 +51,7 @@ Windows: click in File Explorer's address bar, type cmd, press Enter).
    less): the game skips them.
 
 3. Copy them to the headset, connected over USB, with adb (the Android
-   platform tools) installed and GalaxyQuest-Tabletop-MR.apk already on the
+   platform tools) installed and Super-Mario-Galaxy-Diorama-MR.apk already on the
    headset:
 
        python tools/push_data.py cooked
@@ -70,13 +70,13 @@ Your saves stay in the app on the headset, and uninstalling it deletes
 them.  To keep a copy on the computer, or to move them to another headset:
 
        python tools/saves.py backup
-       python tools/saves.py restore GalaxyQuest-saves-<date>.tar
+       python tools/saves.py restore Super-Mario-Galaxy-Diorama-MR-saves-<date>.tar
 
-(restore on the headset they go to, with GalaxyQuest Tabletop MR installed
+(restore on the headset they go to, with Super Mario Galaxy Diorama MR installed
 there).
 
 The full instructions:
-https://github.com/galateainteractive/GalaxyQuest#installing
+https://github.com/galateainteractive/super-mario-galaxy-diorama-mr#installing
 """
 
 
@@ -113,7 +113,7 @@ def needed_files():
 
 def main():
     out = (sys.argv[1] if len(sys.argv) > 1 else
-           os.path.join(REPO, 'out', 'GalaxyQuest-Tabletop-MR-converter.zip'))
+           os.path.join(REPO, 'out', 'Super-Mario-Galaxy-Diorama-MR-converter.zip'))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     files = needed_files()
 

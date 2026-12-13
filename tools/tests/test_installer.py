@@ -17,8 +17,8 @@ import push_data
 
 class InstallerTests(unittest.TestCase):
     def test_tabletop_product_identity_and_destination(self):
-        self.assertEqual(install.PRODUCT_NAME, 'GalaxyQuest Tabletop MR')
-        self.assertEqual(install.APK_NAME, 'GalaxyQuest-Tabletop-MR.apk')
+        self.assertEqual(install.PRODUCT_NAME, 'Super Mario Galaxy Diorama MR')
+        self.assertEqual(install.APK_NAME, 'Super-Mario-Galaxy-Diorama-MR.apk')
         self.assertEqual(push_data.PACKAGE, 'com.galateainteractive.galaxyquest.tabletopmr')
         self.assertEqual(install.THEME['background'], '#080c18')
         self.assertEqual(install.THEME['purple'], '#855ff6')
@@ -169,7 +169,7 @@ class InstallerTests(unittest.TestCase):
             game = root / 'My game.rvz' if is_image else original
             if is_image:
                 game.write_bytes(b'disc image')
-            apk = root / 'GalaxyQuest.apk'
+            apk = root / 'Super-Mario-Galaxy-Diorama-MR.apk'
             apk.write_bytes(b'apk')
             calls, progress = [], []
 

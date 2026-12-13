@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag whose GalaxyQuest-Tabletop-MR.apk to include
+        description: Existing release tag whose Super-Mario-Galaxy-Diorama-MR.apk to include
         required: true
         type: string
 
@@ -86,17 +86,17 @@ jobs:
         shell: python
         run: |
           import os, pathlib, urllib.parse, urllib.request
-          target = pathlib.Path('out/GalaxyQuest-Tabletop-MR.apk')
+          target = pathlib.Path('out/Super-Mario-Galaxy-Diorama-MR.apk')
           target.parent.mkdir(parents=True, exist_ok=True)
           tag = urllib.parse.quote(os.environ['RELEASE_TAG'], safe='')
-          url = 'https://github.com/%s/releases/download/%s/GalaxyQuest-Tabletop-MR.apk' % (os.environ['RELEASE_REPO'], tag)
+          url = 'https://github.com/%s/releases/download/%s/Super-Mario-Galaxy-Diorama-MR.apk' % (os.environ['RELEASE_REPO'], tag)
           urllib.request.urlretrieve(url, target)
       - name: Build and smoke test packaged installer
         shell: python
         run: |
           import subprocess, sys
           tool = 'DolphinTool.exe' if sys.platform == 'win32' else 'dolphin-tool'
-          subprocess.run([sys.executable, 'tools/build_installer.py', '--apk', 'out/GalaxyQuest-Tabletop-MR.apk',
+          subprocess.run([sys.executable, 'tools/build_installer.py', '--apk', 'out/Super-Mario-Galaxy-Diorama-MR.apk',
                           '--dolphin-tool', 'out/dolphin-build/Binaries/' + tool,
                           '--dolphin-licenses', 'out/dolphin-source',
                           '--dolphin-source-url', 'https://github.com/dolphin-emu/dolphin/tree/f84df02055ab9610feec48e65648cac5a3c098fa'], check=True)
@@ -112,6 +112,6 @@ jobs:
               archive.add('.github/workflows/desktop-installers.yml', arcname='installer-build-workflow.yml')
       - uses: actions/upload-artifact@v4
         with:
-          name: GalaxyQuest-Tabletop-MR-Installer-${{ matrix.label }}
+          name: Super-Mario-Galaxy-Diorama-MR-Installer-${{ matrix.label }}
           path: out/installers/*
           if-no-files-found: error

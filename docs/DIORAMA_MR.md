@@ -1,11 +1,11 @@
-# GalaxyQuest Tabletop MR
+# Super Mario Galaxy Diorama MR
 
 This fork opens Super Mario Galaxy as a transparent mixed-reality tabletop on
 Meta Quest 3 and Quest 3S. The marked galaxy sky is omitted while passthrough
 is active, leaving the level, characters and effects floating in the real
 room. Flights and cutscenes can still use the game's virtual screen.
 
-## Tabletop controls
+## Diorama controls
 
 - Hold either controller's grip and move the controller to drag the diorama.
 - Hold both grips and move both controllers to translate it.
@@ -20,10 +20,10 @@ still be changed in the in-headset settings panel. Placement is bounded to the
 room in front of the player so the scene cannot disappear through an
 accidental gesture.
 
-## Tabletop settings
+## Diorama settings
 
 The pause menu opens the VR settings panel in front of the current headset
-position. Its Tabletop MR additions include:
+position. Its Diorama MR additions include:
 
 - **Recenter diorama** puts Mario in front of the player at the widest zoom.
 - **Static diorama** is enabled by default and stops automatic world
@@ -65,7 +65,7 @@ Windows installer accepts a user-owned ISO, RVZ, WBFS or an already extracted
 disc folder, converts it, installs the APK and copies the result to the Quest:
 
 ```text
-GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe
+Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe
 ```
 
 For a manual installation, install the APK and then copy converted game data

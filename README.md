@@ -1,22 +1,25 @@
-> **AI-assisted project.** The upstream GalaxyQuest port, tools and original
-> documentation were developed with Claude Code. The Tabletop MR adaptation
-> was designed, directed and tested by Galatea Interactive and implemented in
-> collaboration with OpenAI Codex. The Super Mario Galaxy decompilation it is
-> built on is the work of the Petari team.
+> **Project lineage.** Super Mario Galaxy Diorama MR is built on
+> [GalaxyQuest](https://github.com/bigmak94/GalaxyQuest), the native Meta Quest
+> VR port created by bigmak94 from the
+> [Petari](https://github.com/SMGCommunity/Petari) decompilation by
+> SMGCommunity. GalaxyQuest, its original tools and documentation were
+> developed with Claude Code. The Diorama MR adaptation was designed, directed
+> and tested by Galatea Interactive and implemented in collaboration with
+> OpenAI Codex.
 
 <p align="center">
-  <img src="docs/images/cover.jpg" alt="GalaxyQuest: a spiral galaxy" width="380">
+  <img src="docs/images/cover.jpg" alt="Super Mario Galaxy Diorama MR cover" width="380">
 </p>
 
-# GalaxyQuest Tabletop MR
+# Super Mario Galaxy Diorama MR
 
 **Play Super Mario Galaxy as a mixed-reality tabletop, natively on Meta Quest
 3 and Quest 3S.**
 
-This Galatea Diorama Mods edition installs beside the upstream app and adds
-room-scale manipulation, static-world controls, level selection,
+This Galatea Diorama Mods edition installs beside the upstream GalaxyQuest app
+and adds room-scale manipulation, static-world controls, level selection,
 headset-relative spatial audio and passthrough colour treatments. See
-[the Tabletop MR notes](docs/TABLETOP_MR.md) for its controls, settings and
+[the Diorama MR notes](docs/DIORAMA_MR.md) for its controls, settings and
 installation details.
 
 Mario's universe becomes a living diorama in front of you: planets float at
@@ -37,7 +40,7 @@ game in VR through OpenXR.
 > files, and the few pieces of data its program holds), copy the result to
 > the headset, and the app reads it from there.
 
-## Tabletop MR features
+## Diorama MR features
 
 - **A complete mixed-reality diorama, not a level demo.** The original
   galaxies, missions, physics, enemies, story and saves run natively on the
@@ -122,7 +125,7 @@ resolution.
 
 Some galaxies with large oceans are currently heavier than the rest of the
 game. The renderer lowers its resolution automatically when the GPU is busy,
-but if an ocean stage still feels uneven, open the Tabletop MR menu with X or
+but if an ocean stage still feels uneven, open the Diorama MR menu with X or
 Menu, select the **Picture** tab and lower **Lowest resolution** from its
 default `0.70`. `0.65` is a good first step; `0.50` gives the GPU substantially
 more room at the cost of a softer world image. This setting is only the
@@ -146,8 +149,8 @@ story and saves all come from the game's own code and your own game files.
 - A **computer** with about 16 GB free (10 GB if your disc is already
   extracted). The installer runs on **Windows**; macOS and Linux users can
   follow the [manual installation steps](#installing-manually) below.
-- The [**Windows installer**](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe)
-  from the [Tabletop MR test 18 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.23-tabletop-mr-test18).
+- The [**Windows installer**](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe)
+  from the [Diorama MR test 18 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.23-tabletop-mr-test18).
   It includes the APK, converter, Python, DolphinTool and adb, so no separate
   downloads or terminal commands are needed.
 
@@ -160,7 +163,7 @@ story and saves all come from the game's own code and your own game files.
    [step 1 below](#1-turn-on-developer-mode-on-the-headset) or
    [Meta's setup guide](https://developers.meta.com/horizon/documentation/android-apps/enable-developer-mode).
 2. Download and open
-   [`GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-Installer-windows-x86_64.exe).
+   [`Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe).
 3. Click **Choose disc** and select your own Super Mario Galaxy ISO, RVZ or
    WBFS image. If you have already extracted the disc, select **Use extracted
    folder** and choose that folder or its `DATA` folder.
@@ -169,7 +172,7 @@ story and saves all come from the game's own code and your own game files.
    installs the app and copies the files to the headset. Movies are included
    by default, and temporary files are cleaned up automatically.
 5. When installation finishes, put on the headset and open
-   **Library > Unknown Sources > GalaxyQuest Tabletop MR**.
+   **Library > Unknown Sources > Super Mario Galaxy Diorama MR**.
 
 Allow half an hour, most of it waiting for files to copy. For more details,
 logs and installer build instructions, see
@@ -188,16 +191,16 @@ original steps below. You need three free programs on your computer:
 - [Dolphin](https://dolphin-emu.org/), which extracts the disc.
 
 You also need the two downloads of the
-[Tabletop MR test 18 release](https://github.com/galateainteractive/GalaxyQuest/releases/tag/v0.1.23-tabletop-mr-test18):
+[Diorama MR test 18 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.23-tabletop-mr-test18):
 
-- [`GalaxyQuest-Tabletop-MR.apk`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR.apk),
+- [`Super-Mario-Galaxy-Diorama-MR.apk`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR.apk),
   the app;
-- [`GalaxyQuest-Tabletop-MR-converter.zip`](https://github.com/galateainteractive/GalaxyQuest/releases/download/v0.1.23-tabletop-mr-test18/GalaxyQuest-Tabletop-MR-converter.zip),
+- [`Super-Mario-Galaxy-Diorama-MR-converter.zip`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-converter.zip),
   the Python scripts (`.py` files) that convert your game files and copy
   them to the headset.
 
 > **You do not need to download or clone this repository.** Every Python
-> file the steps below use is in `GalaxyQuest-Tabletop-MR-converter.zip`, on
+> file the steps below use is in `Super-Mario-Galaxy-Diorama-MR-converter.zip`, on
 > the release page of this repository. (They are the ones under `tools/` here: if you
 > did clone the repository, run the same commands from its root.)
 
@@ -232,11 +235,11 @@ Meta's own page for this, with pictures:
 
 ### 2. Put everything in one folder
 
-1. Unzip `GalaxyQuest-Tabletop-MR-converter.zip`. You get a folder,
-   `GalaxyQuest-Tabletop-MR-converter`, with a `tools` folder and a
+1. Unzip `Super-Mario-Galaxy-Diorama-MR-converter.zip`. You get a folder,
+   `Super-Mario-Galaxy-Diorama-MR-converter`, with a `tools` folder and a
    `README.txt` in it.
    Everything below happens in this folder.
-2. Move `GalaxyQuest-Tabletop-MR.apk` into it.
+2. Move `Super-Mario-Galaxy-Diorama-MR.apk` into it.
 3. Get **adb**, the program that talks to the headset. It is part of
    Google's *SDK Platform-Tools*, a free zip of about 10 MB with nothing to
    install. Download the one for your computer:
@@ -248,16 +251,16 @@ Meta's own page for this, with pictures:
    [SDK Platform-Tools page](https://developer.android.com/tools/releases/platform-tools).)
 
    The zip holds a single folder named `platform-tools`. Open the zip and
-   drag that folder into `GalaxyQuest-Tabletop-MR-converter`. You should end
-   up with `GalaxyQuest-Tabletop-MR-converter/platform-tools/adb` (`adb.exe`
+   drag that folder into `Super-Mario-Galaxy-Diorama-MR-converter`. You should end
+   up with `Super-Mario-Galaxy-Diorama-MR-converter/platform-tools/adb` (`adb.exe`
    on Windows). On
    Windows, *Extract All* puts the `platform-tools` folder inside another
    one named `platform-tools-latest-windows`: move it out of there into
-   `GalaxyQuest-Tabletop-MR-converter`.
+   `Super-Mario-Galaxy-Diorama-MR-converter`.
 
 ### 3. Open a terminal in that folder
 
-- **Windows:** open the `GalaxyQuest-Tabletop-MR-converter` folder in File
+- **Windows:** open the `Super-Mario-Galaxy-Diorama-MR-converter` folder in File
   Explorer,
   click in the address bar, type `cmd` and press Enter. Then tell this
   window where adb is:
@@ -288,7 +291,7 @@ carries no data or developer mode is off.
 ### 4. Install the app
 
 ```
-adb install --no-incremental -r GalaxyQuest-Tabletop-MR.apk
+adb install --no-incremental -r Super-Mario-Galaxy-Diorama-MR.apk
 ```
 
 It ends with `Success`. Keep `--no-incremental`: with an incremental
@@ -299,7 +302,7 @@ install (the default of recent adb versions) the app does not start.
 In Dolphin's game list, right-click the game, *Properties*, *Filesystem*
 tab, right-click the disc at the top of the list, *Extract Entire Disc...*,
 and choose a new, empty folder named `extracted` inside
-`GalaxyQuest-Tabletop-MR-converter`. When it is done, `extracted` holds a
+`Super-Mario-Galaxy-Diorama-MR-converter`. When it is done, `extracted` holds a
 `DATA` folder with `sys` and `files` in it.
 
 (Or on the command line:
@@ -348,10 +351,10 @@ the headset connected until then.
 
 ### 8. Play
 
-Put the headset on and start **GalaxyQuest Tabletop MR** from *Library*,
+Put the headset on and start **Super Mario Galaxy Diorama MR** from *Library*,
 *Unknown Sources* (apps you install yourself are listed there, not in the
 main grid). The game starts as a mixed-reality diorama; X or the Menu button
-opens the pause menu and its Tabletop MR settings.
+opens the pause menu and its Diorama MR settings.
 
 ### If something goes wrong
 
@@ -402,7 +405,7 @@ disc again with the current one.
 
 The saves stay in the app's private storage on the headset. To keep a copy
 on your computer, connect the headset as for the installation and run,
-in the converter's folder (`GalaxyQuest-Tabletop-MR-converter.zip` on the
+in the converter's folder (`Super-Mario-Galaxy-Diorama-MR-converter.zip` on the
 release page;
 it needs Python and adb as in the [manual installation](#installing-manually),
 also if you installed with the Windows installer):
@@ -413,11 +416,11 @@ python tools/saves.py backup
 
 (On Windows: `py tools/saves.py backup`.)
 
-It writes `GalaxyQuest-saves-<date>.tar` (a few dozen kB). To put it back,
-after a reinstall or on another headset with GalaxyQuest Tabletop MR installed:
+It writes `Super-Mario-Galaxy-Diorama-MR-saves-<date>.tar` (a few dozen kB). To put it back,
+after a reinstall or on another headset with Super Mario Galaxy Diorama MR installed:
 
 ```
-python tools/saves.py restore GalaxyQuest-saves-<date>.tar
+python tools/saves.py restore Super-Mario-Galaxy-Diorama-MR-saves-<date>.tar
 ```
 
 Restoring closes the app and replaces its saves on that headset (it backs
@@ -455,17 +458,17 @@ yourself too. You need:
   Python 3 and bash (on Windows, [Git Bash](https://git-scm.com/downloads)).
 
 ```
-git clone https://github.com/galateainteractive/GalaxyQuest.git
-cd GalaxyQuest
+git clone https://github.com/galateainteractive/super-mario-galaxy-diorama-mr.git
+cd super-mario-galaxy-diorama-mr
 export ANDROID_NDK_HOME=/path/to/android-ndk-r29   # if not found by itself
 export ANDROID_HOME=/path/to/Android/Sdk           # likewise
 ./build_android.sh
 tools/package_apk.sh
-adb install --no-incremental -r out/GalaxyQuest-Tabletop-MR.apk
+adb install --no-incremental -r out/Super-Mario-Galaxy-Diorama-MR.apk
 ```
 
 `python tools/package_converter.py` makes the release's other download,
-`out/GalaxyQuest-Tabletop-MR-converter.zip`: the converter and `push_data.py`
+`out/Super-Mario-Galaxy-Diorama-MR-converter.zip`: the converter and `push_data.py`
 with the modules they import.
 
 The first build downloads the Khronos OpenXR loader from Maven Central.
@@ -509,12 +512,12 @@ of them). Known gaps:
   have not been tested.
 
 Bug reports are welcome in the
-[issues](https://github.com/galateainteractive/GalaxyQuest/issues), ideally with
+[issues](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/issues), ideally with
 the log `tools/app_log.sh` prints after a session.
 
 ## Thanks
 
-The Tabletop MR concept, product direction and hands-on testing are by
+The Diorama MR concept, product direction and hands-on testing are by
 **[Galatea Interactive](https://github.com/galateainteractive)**. Its diorama,
 passthrough, interaction and installer work was implemented collaboratively
 with **OpenAI Codex** on top of the original
@@ -537,17 +540,17 @@ Thanks as well to:
   licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md));
 - Nintendo, for Super Mario Galaxy.
 
-Super Mario Galaxy, Mario and their logos are trademarks of Nintendo.
-GalaxyQuest is an unofficial fan project, not affiliated with or
+Super Mario Galaxy, Mario and their logos are trademarks of Nintendo. Super
+Mario Galaxy Diorama MR is an unofficial fan project, not affiliated with or
 endorsed by Nintendo, and it includes no Nintendo game data.
 
 ## License
 
-GalaxyQuest Tabletop MR is open source and free for everyone: its code, tools
-and documentation, including the Galatea Tabletop MR additions, are released
-into the public domain under [The Unlicense](LICENSE). Copy them, change them,
-use them, share them or sell them as you please, for any purpose, without
-asking anyone.
+Super Mario Galaxy Diorama MR is open source and free for everyone: its code,
+tools and documentation, including the Galatea Diorama MR additions, are
+released into the public domain under [The Unlicense](LICENSE). Copy them,
+change them, use them, share them or sell them as you please, for any purpose,
+without asking anyone.
 
 The decompilation in `decomp/` is the Petari team's work, dedicated to the
 public domain under CC0 1.0 ([decomp/LICENSE-Petari.txt](decomp/LICENSE-Petari.txt));

@@ -127,7 +127,7 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 
 **Screen**
 
-- **Giant screen** (off by default in Tabletop MR) plays the game on a big
+- **Giant screen** (off by default in Diorama MR) plays the game on a big
   16:9 virtual screen from the game's own camera, as on a TV; off, the game
   is a diorama in front of you.
 - **Screen distance**: how far away the screen is, 2.5 m to 10 m in steps
@@ -140,7 +140,7 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   controllers stay lined up with what you see, and their tilt (the Star
   Ball, Ray surfing) is read from the tilted view, so it works lying back
   too. It stays as you set it when you recentre the view.
-- **Passthrough** (on by default in Tabletop MR) shows your own room around
+- **Passthrough** (on by default in Diorama MR) shows your own room around
   the screen and behind the transparent diorama,
   through the headset's cameras, instead of the dark. It fades in and out
   as you switch it. The room remains visible through the diorama's unoccupied
@@ -390,7 +390,7 @@ super_resolution = 1
 sharpening = 0
 sharpening_strength = 0.5
 # Play on a giant 16:9 screen from the game's own camera (1) or in the
-# diorama (0, the Tabletop MR default), and how far away that screen is (it is
+# diorama (0, the Diorama MR default), and how far away that screen is (it is
 # 5.33 m wide: 61 degrees across at 4.5 m, 30 degrees at 10 m).
 giant_screen = 0
 screen_distance = 4.5
@@ -399,7 +399,7 @@ screen_distance = 4.5
 # straight ahead instead of down, reclined or lying down.
 screen_tilt = 0
 diorama_tilt = 0
-# 1 (the Tabletop MR default) shows your room behind the transparent diorama
+# 1 (the Diorama MR default) shows your room behind the transparent diorama
 # and around virtual screens; 0 uses the virtual background or dark.
 passthrough = 1
 # Keep the model fixed while Mario moves around planetary gravity. Two grips

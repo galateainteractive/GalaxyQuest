@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Desktop installer. Includes Python, DolphinTool, the APK and adb.
 
-Run from source: python tools/install.py (APK in out/GalaxyQuest-Tabletop-MR.apk).
-Build: python tools/build_installer.py --apk out/GalaxyQuest-Tabletop-MR.apk --dolphin-tool PATH
+Run from source: python tools/install.py (APK in out/Super-Mario-Galaxy-Diorama-MR.apk).
+Build: python tools/build_installer.py --apk out/Super-Mario-Galaxy-Diorama-MR.apk --dolphin-tool PATH
 """
 import multiprocessing
 
@@ -35,9 +35,9 @@ import push_data
 DEVELOPER_HELP = 'https://developers.meta.com/horizon/documentation/android-apps/enable-developer-mode/'
 GIB = 1024 ** 3
 DISC_EXTENSIONS = {'.iso', '.rvz', '.wbfs', '.gcz', '.wia', '.ciso'}
-PRODUCT_NAME = 'GalaxyQuest Tabletop MR'
+PRODUCT_NAME = 'Super Mario Galaxy Diorama MR'
 INSTALLER_NAME = PRODUCT_NAME + ' Installer'
-APK_NAME = 'GalaxyQuest-Tabletop-MR.apk'
+APK_NAME = 'Super-Mario-Galaxy-Diorama-MR.apk'
 THEME = {
     'background': '#080c18',
     'card': '#12192b',
@@ -68,7 +68,7 @@ def cache_dir():
         base = Path.home() / 'Library' / 'Caches'
     else:
         base = Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
-    return base / 'GalaxyQuest-Tabletop-MR'
+    return base / 'Super-Mario-Galaxy-Diorama-MR'
 
 
 def find_adb():
@@ -171,7 +171,7 @@ def temporary_workspace(source, movies):
             base.mkdir(parents=True, exist_ok=True)
             if shutil.disk_usage(base).free < required:
                 continue
-            scratch = tempfile.TemporaryDirectory(prefix='.galaxyquest-install-', dir=base)
+            scratch = tempfile.TemporaryDirectory(prefix='.smg-diorama-mr-install-', dir=base)
             break
         except OSError as error:
             print('Temporary storage unavailable at %s: %s' % (base, error), flush=True)
@@ -439,7 +439,7 @@ class Installer:
         ttk.Label(quest_card, text='Connect the Quest and allow USB debugging inside the headset.',
                   style='Muted.TLabel').grid(row=2, column=1, sticky='e', padx=(10, 0), pady=(10, 0))
 
-        self.install_button = ttk.Button(panel, text='INSTALL GALAXYQUEST TABLETOP MR ON QUEST',
+        self.install_button = ttk.Button(panel, text='INSTALL SUPER MARIO GALAXY DIORAMA MR ON QUEST',
                                          style='Primary.TButton', command=self.start)
         self.install_button.grid(row=2, column=0, sticky='ew', pady=(14, 0))
         self.status = tk.StringVar(value='Ready. Your game will be converted and copied to the headset.')
