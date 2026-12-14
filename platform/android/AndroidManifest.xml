@@ -5,8 +5,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
-    android:versionCode="22"
-    android:versionName="0.1.27-diorama-mr-test22-clean-capture-baseline"
+    android:versionCode="23"
+    android:versionName="0.1.28-diorama-mr-test23-session-rebuild"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />
