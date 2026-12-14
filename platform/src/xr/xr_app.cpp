@@ -158,8 +158,7 @@ struct App {
     bool warpSkip = false;      // the frame just rendered is not to be extrapolated
     XrPosef warpDelta{};        // its app-space delta pose
     bool pacingResyncPending = false; // focus was lost: compositor/frame history must be restarted on return
-    int warpReconnectFrames = 0;      // frames submitted once without SpaceWarp, to reconnect it cleanly
-    int warpResumeSkipFrames = 0;     // first reconnected frames the compositor must not extrapolate
+    int64_t warpResumeAfterNs = 0;    // keep ordinary 120 Hz frames until the capture compositor settles
 
     // Input
     XrActionSet actionSet = XR_NULL_HANDLE;
@@ -1205,19 +1204,17 @@ void updateFocus(App& a) {
             a.warpSkip = true;
             vr::resetMotionHistory();
             if (a.hasSpaceWarp && vr::spaceWarp()) {
-                // Meta documents disconnecting/reconnecting the SpaceWarp
-                // next-chain as the per-frame toggle.  Submit one ordinary
-                // projection frame, then reconnect with two conservative
-                // FRAME_SKIP frames while fresh history is established.
-                a.warpReconnectFrames = 1;
-                a.warpResumeSkipFrames = 2;
+                // Capture shutdown keeps disturbing the compositor for a few
+                // seconds after focus has already returned.  During that
+                // window use ordinary 120 Hz projection frames: reconnecting
+                // AppSW immediately still produces stale synthesized frames.
+                a.warpResumeAfterNs = port_host_time_ns() + 5000000000ll;
             } else {
-                a.warpReconnectFrames = 0;
-                a.warpResumeSkipFrames = 0;
+                a.warpResumeAfterNs = 0;
             }
             requestRefreshRate(a);
             requestPerformanceLevels(a);
-            port_log("vr: focus returned: reset frame pacing and SpaceWarp history");
+            port_log("vr: focus returned: reset frame pacing; hold SpaceWarp for 5 seconds");
             a.pacingResyncPending = false;
         }
         if (a.pausedInGameplay) {
@@ -1639,7 +1636,12 @@ void renderFrame(App& a) {
     }
 
     XrDuration period = fs.predictedDisplayPeriod;
-    bool warp = a.hasSpaceWarp && vr::spaceWarp() && fabsf(a.displayHz - 120.0f) < 5.0f;
+    int64_t resumeNowNs = port_host_time_ns();
+    bool warpCooldown = a.warpResumeAfterNs != 0 && resumeNowNs < a.warpResumeAfterNs;
+    if (a.warpResumeAfterNs != 0 && !warpCooldown) {
+        a.warpResumeAfterNs = 0;
+    }
+    bool warp = a.hasSpaceWarp && vr::spaceWarp() && fabsf(a.displayHz - 120.0f) < 5.0f && !warpCooldown;
     if (warp != a.warp) {
         port_log("vr: SpaceWarp %s", warp ? "on: 60 frames a second with motion vectors, the compositor synthesizes the refreshes in between"
                                           : "off");
@@ -1647,6 +1649,9 @@ void renderFrame(App& a) {
         a.warpFrames = 0;
         a.warpLastTime = 0;
         a.lastRetraceTime = 0;
+        if (warp) {
+            vr::resetMotionHistory();
+        }
     }
     // The display's refresh (the runtime's frame period may be the frame
     // loop's instead while SpaceWarp halves it).
@@ -1748,21 +1753,7 @@ void renderFrame(App& a) {
         }
         a.shownSet = s;
         a.renderSet = s ^ 1;  // for the paired refreshes, should SpaceWarp stop
-        if (a.warpReconnectFrames > 0) {
-            // A frame without XrCompositionLayerSpaceWarpInfoFB explicitly
-            // disconnects AppSW and makes the following attachment start a
-            // fresh compositor history.
-            a.warpReconnectFrames--;
-            warpFrame = false;
-            port_log("vr: SpaceWarp resume: ordinary projection frame");
-        } else {
-            warpFrame = true;
-            if (a.warpResumeSkipFrames > 0) {
-                a.warpSkip = true;
-                a.warpResumeSkipFrames--;
-                port_log("vr: SpaceWarp resume: skip extrapolation (%d left)", a.warpResumeSkipFrames);
-            }
-        }
+        warpFrame = true;
     } else if (paired && !a.renderDue) {
         // First step.  The set finished on the last refresh goes up now.
         if (a.renderedSet >= 0) {

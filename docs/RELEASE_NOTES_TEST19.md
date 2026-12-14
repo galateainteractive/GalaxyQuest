@@ -1,5 +1,8 @@
 # 0.1.24 Diorama MR test 19
 
+Superseded by test 20: headset testing showed that an immediate SpaceWarp
+reconnection still entered Horizon OS's post-recording instability window.
+
 This test build keeps the same Android package and player data as test 18.
 Installing it as an update preserves the converted game files, settings and
 saves.
