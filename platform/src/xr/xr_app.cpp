@@ -157,6 +157,9 @@ struct App {
     XrTime lastRetraceTime = 0; // SpaceWarp: display time of the frame that started the last game frame
     bool warpSkip = false;      // the frame just rendered is not to be extrapolated
     XrPosef warpDelta{};        // its app-space delta pose
+    bool pacingResyncPending = false; // focus was lost: compositor/frame history must be restarted on return
+    int warpReconnectFrames = 0;      // frames submitted once without SpaceWarp, to reconnect it cleanly
+    int warpResumeSkipFrames = 0;     // first reconnected frames the compositor must not extrapolate
 
     // Input
     XrActionSet actionSet = XR_NULL_HANDLE;
@@ -1173,6 +1176,11 @@ void updateFocus(App& a) {
     }
     a.focused = focused;
     if (!focused) {
+        // The Quest recording and system-menu overlays can rebuild parts of
+        // the compositor while this session stays VISIBLE.  Remember the
+        // interruption even though OpenXR correctly keeps our frame loop
+        // running behind the overlay.
+        a.pacingResyncPending = true;
         uint32_t flags = gpu::renderer().camera().flags;
         a.pausedInGameplay = (flags & PORT_GX_CAMERA_DIORAMA) && !(flags & PORT_GX_CAMERA_POINTER_UI);
         if (a.sessionRunning) {
@@ -1184,9 +1192,38 @@ void updateFocus(App& a) {
             }
         }
         a.lastRumble = 0;
-    } else if (a.pausedInGameplay) {
-        port_input_request_pause();  // back from the system menu: the game's pause menu
-        a.pausedInGameplay = false;
+    } else {
+        if (a.pacingResyncPending) {
+            // Capture shutdown briefly drops Application SpaceWarp on Quest.
+            // Do not compare the new compositor timeline with the timestamps,
+            // motion vectors or extrapolation history from before the overlay.
+            a.lastDisplayTime = 0;
+            a.lastWorkNs = 0;
+            a.warpFrames = 0;
+            a.warpLastTime = 0;
+            a.lastRetraceTime = 0;
+            a.warpSkip = true;
+            vr::resetMotionHistory();
+            if (a.hasSpaceWarp && vr::spaceWarp()) {
+                // Meta documents disconnecting/reconnecting the SpaceWarp
+                // next-chain as the per-frame toggle.  Submit one ordinary
+                // projection frame, then reconnect with two conservative
+                // FRAME_SKIP frames while fresh history is established.
+                a.warpReconnectFrames = 1;
+                a.warpResumeSkipFrames = 2;
+            } else {
+                a.warpReconnectFrames = 0;
+                a.warpResumeSkipFrames = 0;
+            }
+            requestRefreshRate(a);
+            requestPerformanceLevels(a);
+            port_log("vr: focus returned: reset frame pacing and SpaceWarp history");
+            a.pacingResyncPending = false;
+        }
+        if (a.pausedInGameplay) {
+            port_input_request_pause();  // back from the system menu: the game's pause menu
+            a.pausedInGameplay = false;
+        }
     }
     port_set_paused(!focused);
 }
@@ -1711,7 +1748,21 @@ void renderFrame(App& a) {
         }
         a.shownSet = s;
         a.renderSet = s ^ 1;  // for the paired refreshes, should SpaceWarp stop
-        warpFrame = true;
+        if (a.warpReconnectFrames > 0) {
+            // A frame without XrCompositionLayerSpaceWarpInfoFB explicitly
+            // disconnects AppSW and makes the following attachment start a
+            // fresh compositor history.
+            a.warpReconnectFrames--;
+            warpFrame = false;
+            port_log("vr: SpaceWarp resume: ordinary projection frame");
+        } else {
+            warpFrame = true;
+            if (a.warpResumeSkipFrames > 0) {
+                a.warpSkip = true;
+                a.warpResumeSkipFrames--;
+                port_log("vr: SpaceWarp resume: skip extrapolation (%d left)", a.warpResumeSkipFrames);
+            }
+        }
     } else if (paired && !a.renderDue) {
         // First step.  The set finished on the last refresh goes up now.
         if (a.renderedSet >= 0) {

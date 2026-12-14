@@ -265,6 +265,11 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
 // frame (the view changed as a whole: a cut, a fade between the diorama and
 // the virtual screen).
 void setMotionSize(int width, int height);
+// Discards the previous frame used to build SpaceWarp motion vectors.  Call
+// this after the system compositor interrupts presentation (for example,
+// when returning from the Quest recording/menu overlay), so the next frame
+// is treated as a camera cut instead of being compared with stale history.
+void resetMotionHistory();
 void renderMotion(int eye, const FrameInfo& frame, GLuint motionTex, GLuint depthTex);
 bool finishMotion(xm::Quat* deltaOrientation, xm::Vec3* deltaPosition);
 // Debug view of a motion vector image (motion size, RGBA8, rows bottom up

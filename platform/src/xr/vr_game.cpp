@@ -2554,6 +2554,14 @@ void setMotionSize(int width, int height) {
     sMotionH = height;
 }
 
+void resetMotionHistory() {
+    sMotionPrev = {};
+    sMotionCur = {};
+    sMotionOn = false;
+    sSnapTaken[0] = sSnapTaken[1] = false;
+    sPlayerJumped = false;
+}
+
 void renderMotion(int eye, const FrameInfo& frame, GLuint motionTex, GLuint depthTex) {
     gpu::Renderer& r = gpu::renderer();
     const EyeInfo& ei = frame.eyes[eye];
