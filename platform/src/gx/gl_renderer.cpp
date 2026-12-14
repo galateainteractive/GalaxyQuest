@@ -143,6 +143,7 @@ struct Item {
     u8 useVr, hud;
     u8 player;         // between the player markers (SpaceWarp stencil tag)
     u8 sky;            // a 3D draw between the sky markers (VR: drawn round the eye, at the far plane)
+    u8 particle;       // a draw emitted by Galaxy's JPA particle system
     u32 flags;
     u32 firstWord;     // first vertex, as a word offset into the frame's vertex data
     u32 endWord;       // end of the last merged draw's vertices
@@ -165,7 +166,9 @@ struct Item {
 };
 
 bool sameBatchState(const Item& a, const Item& b) {
-    if (a.uid != b.uid || a.prim != b.prim || a.useVr != b.useVr || a.hud != b.hud || a.player != b.player || a.flags != b.flags) return false;
+    if (a.uid != b.uid || a.prim != b.prim || a.useVr != b.useVr || a.hud != b.hud || a.player != b.player || a.particle != b.particle ||
+        a.flags != b.flags)
+        return false;
     if (a.blend != b.blend || a.colorMask != b.colorMask || a.depthTest != b.depthTest || a.depthWrite != b.depthWrite || a.cull != b.cull ||
         a.dstAlpha != b.dstAlpha)
         return false;
@@ -256,6 +259,7 @@ struct Builder {
     bool inSky = false;     // between sky markers: drawn around the game camera
     bool inPlayer = false;  // between player markers
     bool inPointer = false; // between pointer markers: the pointer's 2D cursor
+    bool inParticle = false; // between JPA particle-system markers
     // The shader key of the last draw, reused while nothing it depends on
     // changed (hashing a key for each of ~40,000 draws was most of the
     // preparation time).
@@ -1191,6 +1195,7 @@ void Builder::build(std::shared_ptr<const Frame> frame, Prepared& out) {
     inSky = false;
     inPlayer = false;
     inPointer = false;
+    inParticle = false;
     uidDirty = true;
     lastUidFlags = ~0u;
     drawStateDirty = true;
@@ -1274,6 +1279,10 @@ void Builder::build(std::shared_ptr<const Frame> frame, Prepared& out) {
                 inPointer = it.marker == MARK_POINTER_BEGIN;
                 drawStateDirty = true;  // the draw record changes
             }
+            if (it.marker == MARK_PARTICLE_BEGIN || it.marker == MARK_PARTICLE_END) {
+                inParticle = it.marker == MARK_PARTICLE_BEGIN;
+                drawStateDirty = true;  // no batch spans the diagnostic marker
+            }
             items.push_back(it);
             break;
         }
@@ -1344,6 +1353,7 @@ void Builder::build(std::shared_ptr<const Frame> frame, Prepared& out) {
             it.hud = inHud;
             it.player = inPlayer;
             it.sky = inSky;
+            it.particle = inParticle;
             it.prim = glPrim;
             // Viewport (native EFB coordinates, top-left origin).
             float sx = bitsToFloat(xfRegs[0x1A]), sy = bitsToFloat(xfRegs[0x1B]);
@@ -1604,6 +1614,7 @@ void Renderer::Impl::workerMain() {
         if ((perfLog && out->number % 600 == 0) || logComplexity) {
             size_t batches = 0, draws = 0, copies = 0, effects = 0, vrBatches = 0, vrDraws = 0, vrIndices = 0;
             size_t blendedBatches = 0, blendedDraws = 0, blendedIndices = 0, blendedNoDepthWrite = 0;
+            size_t particleBatches = 0, particleDraws = 0, particleIndices = 0, particleBlendedIndices = 0;
             u64 tevIndexWork = 0, textureIndexWork = 0;
             for (const Item& it : out->items) {
                 batches += it.type == IT_DRAW;
@@ -1623,12 +1634,21 @@ void Renderer::Impl::workerMain() {
                         blendedIndices += it.idxCount;
                         blendedNoDepthWrite += !it.depthWrite ? it.idxCount : 0;
                     }
+                    if (it.particle) {
+                        particleBatches++;
+                        particleDraws += it.draws;
+                        particleIndices += it.idxCount;
+                        particleBlendedIndices += it.blend ? it.idxCount : 0;
+                    }
                 }
             }
             port_log("perf: scene complexity frame %llu: %zu GX draws in %zu batches; VR %zu draws/%zu batches/%zu indices; blend %zu draws/%zu "
                      "batches/%zu indices (%zu no-depth-write); shader work %.1fM TEV-index %.1fM texture-index; %zu textures",
                      (unsigned long long)out->number, draws, batches, vrDraws, vrBatches, vrIndices, blendedDraws, blendedBatches, blendedIndices,
                      blendedNoDepthWrite, tevIndexWork / 1000000.0, textureIndexWork / 1000000.0, out->frame->textures.size());
+            port_log("perf: particles: %zu draws/%zu batches/%zu indices (%zu blended), %.0f%% of blended indices and %.0f%% of VR draws",
+                     particleDraws, particleBatches, particleIndices, particleBlendedIndices,
+                     blendedIndices ? 100.0 * particleBlendedIndices / blendedIndices : 0.0, vrDraws ? 100.0 * particleDraws / vrDraws : 0.0);
 
             struct CopyClass {
                 u16 w, h;

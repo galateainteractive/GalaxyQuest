@@ -22,6 +22,19 @@ namespace {
         MR::connectToScene(pAdaptor, -1, -1, -1, drawType);
         MR::registerPreDrawFunction(MR::Functor(&ParticleDrawExecutor::initDraw), drawType);
     }
+
+#ifdef TARGET_PC
+    void beginParticleDraw() {
+        port_gx_marker(PORT_GX_MARK_PARTICLE_BEGIN);
+    }
+
+    void endParticleDraw() {
+        port_gx_marker(PORT_GX_MARK_PARTICLE_END);
+    }
+#else
+    void beginParticleDraw() {}
+    void endParticleDraw() {}
+#endif
 }  // namespace
 
 ParticleDrawExecutor::ParticleDrawExecutor(const EffectSystem* pSystem, bool createAdaptors)
@@ -41,6 +54,7 @@ void ParticleDrawExecutor::draw3D() const {
 
 void ParticleDrawExecutor::draw2D() const {
     if (_20) {
+        beginParticleDraw();
         TPos3f cameraMtx;
         cameraMtx.identity();
         JPADrawInfo drawInfo(cameraMtx.toMtxPtr());
@@ -61,14 +75,17 @@ void ParticleDrawExecutor::draw2D() const {
         GXSetClipMode(GX_CLIP_ENABLE);
         mHost->mEmitterManager->draw(&drawInfo, 7);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
 void ParticleDrawExecutor::drawIndirect() const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(j3dSys.getViewMtx(), MR::getFovy(), MR::getAspect());
         mHost->mEmitterManager->draw(&drawInfo, 2);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
@@ -78,9 +95,11 @@ void ParticleDrawExecutor::drawAfterIndirect() const {
 
 void ParticleDrawExecutor::drawFor2DModel() const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(j3dSys.getViewMtx());
         mHost->mEmitterManager->draw(&drawInfo, 8);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
@@ -94,35 +113,43 @@ void ParticleDrawExecutor::drawAfterImageEffect() const {
 
 void ParticleDrawExecutor::drawWithViewMtx3D(const TPos3f& rViewMtx) const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(rViewMtx);
         mHost->mEmitterManager->draw(&drawInfo, 0);
         GXSetClipMode(GX_CLIP_ENABLE);
         mHost->mEmitterManager->draw(&drawInfo, 1);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
 void ParticleDrawExecutor::drawWithViewMtxAfterIndirect(const TPos3f& rViewMtx) const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(rViewMtx);
         mHost->mEmitterManager->draw(&drawInfo, 3);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
 void ParticleDrawExecutor::drawWithViewMtxForBloomEffect(const TPos3f& rViewMtx) const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(rViewMtx);
         mHost->mEmitterManager->draw(&drawInfo, 4);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 
 void ParticleDrawExecutor::drawWithViewMtxAfterImageEffect(const TPos3f& rViewMtx) const {
     if (_20) {
+        beginParticleDraw();
         JPADrawInfo drawInfo(rViewMtx);
         mHost->mEmitterManager->draw(&drawInfo, 5);
         GXSetClipMode(GX_CLIP_ENABLE);
+        endParticleDraw();
     }
 }
 

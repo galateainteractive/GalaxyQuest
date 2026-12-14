@@ -87,6 +87,8 @@ void port_input_use_tilt(float neutralPitchDeg);
 #define PORT_GX_MARK_SCENE_DEPTH 7  // the 3D scene's depth is complete (image effects and a Z clear follow)
 #define PORT_GX_MARK_POINTER_BEGIN 8  // the pointer's 2D cursor (inside the HUD markers)
 #define PORT_GX_MARK_POINTER_END 9
+#define PORT_GX_MARK_PARTICLE_BEGIN 10  // JPA particle-system draws (diagnostics and adaptive effects)
+#define PORT_GX_MARK_PARTICLE_END 11
 #define PORT_GX_CAMERA_WORDS 33
 // Word 25 of the camera record: presentation hints.
 #define PORT_GX_CAMERA_DIORAMA 1     // gameplay: show the scene as a VR diorama
