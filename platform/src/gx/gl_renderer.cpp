@@ -1602,7 +1602,9 @@ void Renderer::Impl::workerMain() {
         int64_t now = port_host_time_ns();
         bool logComplexity = out->cam.valid && (out->cam.flags & 1) && (!complexityLogAt || now >= complexityLogAt);  // diorama camera
         if ((perfLog && out->number % 600 == 0) || logComplexity) {
-            size_t batches = 0, draws = 0, copies = 0, effects = 0, vrBatches = 0, vrDraws = 0, vrIndices = 0, blendedIndices = 0;
+            size_t batches = 0, draws = 0, copies = 0, effects = 0, vrBatches = 0, vrDraws = 0, vrIndices = 0;
+            size_t blendedBatches = 0, blendedDraws = 0, blendedIndices = 0, blendedNoDepthWrite = 0;
+            u64 tevIndexWork = 0, textureIndexWork = 0;
             for (const Item& it : out->items) {
                 batches += it.type == IT_DRAW;
                 draws += it.type == IT_DRAW ? it.draws : 0;
@@ -1612,13 +1614,85 @@ void Renderer::Impl::workerMain() {
                     vrBatches++;
                     vrDraws += it.draws;
                     vrIndices += it.idxCount;
-                    blendedIndices += it.blend ? it.idxCount : 0;
+                    const ShaderUid& uid = out->uids[it.uid];
+                    tevIndexWork += (u64)uid.numTevStages * it.idxCount;
+                    textureIndexWork += (u64)__builtin_popcount(it.texMask) * it.idxCount;
+                    if (it.blend) {
+                        blendedBatches++;
+                        blendedDraws += it.draws;
+                        blendedIndices += it.idxCount;
+                        blendedNoDepthWrite += !it.depthWrite ? it.idxCount : 0;
+                    }
                 }
             }
-            port_log("perf: scene complexity frame %llu: %zu GX draws in %zu batches, VR %zu draws in %zu batches / %zu indices (%zu blended), "
-                     "%zu EFB copies (%zu screen effects), %zu textures",
-                     (unsigned long long)out->number, draws, batches, vrDraws, vrBatches, vrIndices, blendedIndices, copies, effects,
-                     out->frame->textures.size());
+            port_log("perf: scene complexity frame %llu: %zu GX draws in %zu batches; VR %zu draws/%zu batches/%zu indices; blend %zu draws/%zu "
+                     "batches/%zu indices (%zu no-depth-write); shader work %.1fM TEV-index %.1fM texture-index; %zu textures",
+                     (unsigned long long)out->number, draws, batches, vrDraws, vrBatches, vrIndices, blendedDraws, blendedBatches, blendedIndices,
+                     blendedNoDepthWrite, tevIndexWork / 1000000.0, textureIndexWork / 1000000.0, out->frame->textures.size());
+
+            struct CopyClass {
+                u16 w, h;
+                u8 fmt, half, z, sampled, effect, clear;
+                size_t count;
+            };
+            std::vector<CopyClass> copyClasses;
+            std::unordered_set<u32> copyDestinations;
+            size_t textureCopies = 0, sampledCopies = 0, depthCopies = 0, clearCopies = 0;
+            double copyFrameArea = 0.0, sampledFrameArea = 0.0;
+            for (size_t i = 0; i < out->items.size(); i++) {
+                const Item& copy = out->items[i];
+                if (copy.type != IT_COPY || ((copy.copy[9] >> 14) & 1)) continue;
+                textureCopies++;
+                u32 address = copy.copy[3] & 0xFFFFFF;
+                copyDestinations.insert(address);
+                bool sampled = false;
+                for (size_t j = i + 1; j < out->items.size(); j++) {
+                    const Item& use = out->items[j];
+                    if (use.type == IT_COPY && !((use.copy[9] >> 14) & 1) && (use.copy[3] & 0xFFFFFF) == address) break;
+                    if (use.type != IT_DRAW) continue;
+                    for (int t = 0; t < 8; t++) {
+                        if ((use.texMask & (1u << t)) && (use.tex[t] & 0x80000000u) && (use.tex[t] & 0x00FFFFFFu) == address) {
+                            sampled = true;
+                            break;
+                        }
+                    }
+                    if (sampled) break;
+                }
+                u32 ctrl = copy.copy[9];
+                u16 w = (copy.copy[2] & 0x3FF) + 1;
+                u16 h = ((copy.copy[2] >> 10) & 0x3FF) + 1;
+                bool half = (ctrl >> 9) & 1;
+                u32 dw = half ? (w + 1) / 2 : w;
+                u32 dh = half ? (h + 1) / 2 : h;
+                double area = (double)dw * dh / ((double)out->nativeW * out->nativeH);
+                copyFrameArea += area;
+                sampledFrameArea += sampled ? area : 0.0;
+                sampledCopies += sampled;
+                bool z = (copy.copyPixFmt & 7) == 3;
+                depthCopies += z;
+                bool clear = (ctrl >> 11) & 1;
+                clearCopies += clear;
+                u8 fmt = ((ctrl >> 4) & 7) | (((ctrl >> 3) & 1) << 3);
+                CopyClass key{w, h, fmt, (u8)half, (u8)z, (u8)sampled, copy.effectCopy, (u8)clear, 1};
+                bool merged = false;
+                for (CopyClass& c : copyClasses) {
+                    if (c.w == key.w && c.h == key.h && c.fmt == key.fmt && c.half == key.half && c.z == key.z && c.sampled == key.sampled &&
+                        c.effect == key.effect && c.clear == key.clear) {
+                        c.count++;
+                        merged = true;
+                        break;
+                    }
+                }
+                if (!merged) copyClasses.push_back(key);
+            }
+            port_log("perf: EFB copies: %zu total, %zu texture + %zu XFB; %zu sampled later in-frame, %zu screen-effect, %zu depth, %zu clear; "
+                     "%zu destinations; %.2f eye-frame areas copied (%.2f sampled later)",
+                     copies, textureCopies, copies - textureCopies, sampledCopies, effects, depthCopies, clearCopies, copyDestinations.size(),
+                     copyFrameArea, sampledFrameArea);
+            for (const CopyClass& c : copyClasses) {
+                port_log("perf: EFB class: %zux %ux%u%s fmt %u%s, sampled %u, screen-effect %u, clear %u", c.count, c.w, c.h,
+                         c.half ? " half" : "", c.fmt, c.z ? "/depth" : "", c.sampled, c.effect, c.clear);
+            }
             if (logComplexity) complexityLogAt = now + 10000000000ll;
         }
         std::lock_guard<std::mutex> lock(workLock);
