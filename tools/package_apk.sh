@@ -49,9 +49,33 @@ for lib in libgame.so libmain.so libreserve.so; do
 done
 cp $OPENXR $OUT/apk/lib/arm64-v8a/
 
+# Compile the tiny Android lifecycle helper used by the automatic OpenXR
+# session recovery.  The rest of the application remains native.
+rm -rf $OUT/java-classes $OUT/dex $OUT/android-classes.jar
+JAVA_SOURCES=$(find platform/android/src -name '*.java' -print)
+if [ -n "$JAVA_SOURCES" ]; then
+  JAVAC="$JAVA_HOME/bin/javac$EXE"
+  JAR="$JAVA_HOME/bin/jar$EXE"
+  [ -x "$JAVAC" ] || { echo "javac not found in JAVA_HOME: $JAVA_HOME" >&2; exit 1; }
+  [ -x "$JAR" ] || { echo "jar not found in JAVA_HOME: $JAVA_HOME" >&2; exit 1; }
+  mkdir -p $OUT/java-classes $OUT/dex
+  "$JAVAC" -source 8 -target 8 -bootclasspath "$(native_path "$PLATFORM/android.jar")" \
+    -d "$(native_path "$OUT/java-classes")" $JAVA_SOURCES
+  (cd $OUT/java-classes && "$JAR" cf "$(native_path "../android-classes.jar")" .)
+  if [ -n "$IS_WINDOWS" ]; then
+    cmd //c "$(cygpath -w "$BT/d8.bat")" --min-api 32 --output "$(cygpath -w "$OUT/dex")" \
+      "$(cygpath -w "$OUT/android-classes.jar")"
+  else
+    "$BT/d8" --min-api 32 --output $OUT/dex $OUT/android-classes.jar
+  fi
+  cp $OUT/dex/classes.dex $OUT/apk/
+fi
+
 (cd $OUT/apk && py3 - << 'PY'
 import zipfile, os
 z = zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED)
+if os.path.exists('classes.dex'):
+    z.write('classes.dex', 'classes.dex')
 for root, _, files in os.walk('lib'):
     for f in files:
         p = os.path.join(root, f).replace('\\', '/')
@@ -67,7 +91,8 @@ if [ -n "$IS_WINDOWS" ]; then
 else
   "$BT/apksigner" sign --ks $KEYSTORE --ks-pass pass:android --key-pass pass:android --out $OUT/Super-Mario-Galaxy-Diorama-MR.apk $OUT/aligned.apk
 fi
-rm -f $OUT/base.apk $OUT/aligned.apk $OUT/res.zip
+rm -f $OUT/base.apk $OUT/aligned.apk $OUT/res.zip $OUT/android-classes.jar
+rm -rf $OUT/java-classes $OUT/dex
 echo "built $OUT/Super-Mario-Galaxy-Diorama-MR.apk ($(wc -c < $OUT/Super-Mario-Galaxy-Diorama-MR.apk) bytes)"
 # An incremental install only unpacks the .so files, not wrap.sh.
 echo "install with: adb install --no-incremental -r $OUT/Super-Mario-Galaxy-Diorama-MR.apk"

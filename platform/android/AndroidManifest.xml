@@ -5,8 +5,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
-    android:versionCode="20"
-    android:versionName="0.1.25-diorama-mr-test20-recording-cooldown"
+    android:versionCode="21"
+    android:versionName="0.1.26-diorama-mr-test21-auto-session-reset"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />
@@ -51,7 +51,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
-        android:hasCode="false"
+        android:hasCode="true"
         android:debuggable="true"
         android:extractNativeLibs="true"
         android:allowBackup="false">
@@ -75,5 +75,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Briefly becomes the top Android activity when the OpenXR frame
+             watchdog detects the post-recording compositor fault.  Pausing
+             and resuming NativeActivity makes Horizon OS perform the same
+             STOPPING/READY session reset as headset standby. -->
+        <activity
+            android:name="com.galateainteractive.galaxyquest.tabletopmr.SessionResetActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/SessionResetTheme" />
     </application>
 </manifest>

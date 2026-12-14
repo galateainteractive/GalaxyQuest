@@ -1,5 +1,8 @@
 # 0.1.25 Diorama MR test 20
 
+Superseded by test 21. Quest logs showed that the same fault also occurs with
+SpaceWarp disabled, so delaying SpaceWarp did not address its cause.
+
 Test 19 correctly reset the application's frame and motion history after the
 Quest recording overlay, but headset logs showed that Horizon OS continued to
 destabilize Application SpaceWarp for several seconds after returning focus.
