@@ -1584,6 +1584,7 @@ void Renderer::Impl::upload(Prepared& p, bool syncPrograms) {
 
 // Worker thread: builds the newest requested frame.
 void Renderer::Impl::workerMain() {
+    int64_t complexityLogAt = 0;
     for (;;) {
         std::shared_ptr<const Frame> frame;
         std::unique_ptr<Prepared> out;
@@ -1598,15 +1599,27 @@ void Renderer::Impl::workerMain() {
         workerBuilder.build(std::move(frame), *out);
         port_perf_prepare(port_host_time_ns() - t0);
         static const bool perfLog = debugEnv("PETARI_PERFLOG") != nullptr;
-        if (perfLog && out->number % 600 == 0) {
-            size_t batches = 0, copies = 0, effects = 0;
+        int64_t now = port_host_time_ns();
+        bool logComplexity = out->cam.valid && (out->cam.flags & 1) && (!complexityLogAt || now >= complexityLogAt);  // diorama camera
+        if ((perfLog && out->number % 600 == 0) || logComplexity) {
+            size_t batches = 0, draws = 0, copies = 0, effects = 0, vrBatches = 0, vrDraws = 0, vrIndices = 0, blendedIndices = 0;
             for (const Item& it : out->items) {
                 batches += it.type == IT_DRAW;
+                draws += it.type == IT_DRAW ? it.draws : 0;
                 copies += it.type == IT_COPY;
                 effects += it.type == IT_COPY && it.effectCopy;
+                if (it.type == IT_DRAW && it.useVr && !it.hud && !it.sky) {
+                    vrBatches++;
+                    vrDraws += it.draws;
+                    vrIndices += it.idxCount;
+                    blendedIndices += it.blend ? it.idxCount : 0;
+                }
             }
-            port_log("perf: prepared frame %llu: %zu batches, %zu EFB copies (%zu screen effects), %zu shader keys, %zu indices",
-                     (unsigned long long)out->number, batches, copies, effects, out->uids.size(), out->indices.size());
+            port_log("perf: scene complexity frame %llu: %zu GX draws in %zu batches, VR %zu draws in %zu batches / %zu indices (%zu blended), "
+                     "%zu EFB copies (%zu screen effects), %zu textures",
+                     (unsigned long long)out->number, draws, batches, vrDraws, vrBatches, vrIndices, blendedIndices, copies, effects,
+                     out->frame->textures.size());
+            if (logComplexity) complexityLogAt = now + 10000000000ll;
         }
         std::lock_guard<std::mutex> lock(workLock);
         if (built) {

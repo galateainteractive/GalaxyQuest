@@ -1,6 +1,96 @@
 #include "Game/LiveActor/ClippingJudge.hpp"
 #include "Game/LiveActor/ClippingDirector.hpp"
 #include "Game/Util.hpp"
+#ifdef TARGET_PC
+#include "Game/Util/SceneUtil.hpp"
+#include "port/port.h"
+#endif
+
+#ifdef TARGET_PC
+namespace {
+    struct VrCullStats {
+        u64 tests;
+        u64 distanceTests;
+        u64 clipped;
+        u64 visible;
+        u64 belowOnePercent;
+        u64 belowHalfPercent;
+        u64 belowQuarterPercent;
+    };
+
+    VrCullStats sVrCullStats = {};
+    TVec3f sVrCullEye;
+    f32 sVrCullTanY = 1.0f;
+    bool sVrCullViewValid = false;
+    s64 sVrCullReportAt = 0;
+    char sVrCullStage[64] = {};
+    s32 sVrCullScenario = -1;
+
+    void noteVrCullTest(const TVec3f& position, f32 radius, bool clipped, bool distanceLimited) {
+        if (!sVrCullViewValid) {
+            return;
+        }
+
+        sVrCullStats.tests++;
+        sVrCullStats.distanceTests += distanceLimited;
+        if (clipped) {
+            sVrCullStats.clipped++;
+            return;
+        }
+
+        sVrCullStats.visible++;
+        f32 dx = position.x - sVrCullEye.x;
+        f32 dy = position.y - sVrCullEye.y;
+        f32 dz = position.z - sVrCullEye.z;
+        f32 distanceSquared = dx * dx + dy * dy + dz * dz;
+        if (radius <= 0.0f || distanceSquared <= radius * radius || sVrCullTanY <= 0.0f) {
+            return;
+        }
+
+        // A sphere's projected diameter as a fraction of the full vertical
+        // view. Compare squared values to avoid a square root in every test.
+        // These are diagnostic candidates only: no actor is hidden.
+        f32 radiusSquared = radius * radius;
+        f32 scaleSquared = distanceSquared * sVrCullTanY * sVrCullTanY;
+        sVrCullStats.belowOnePercent += radiusSquared < scaleSquared * 0.0001f;
+        sVrCullStats.belowHalfPercent += radiusSquared < scaleSquared * 0.000025f;
+        sVrCullStats.belowQuarterPercent += radiusSquared < scaleSquared * 0.00000625f;
+    }
+
+    void updateVrCullDiagnostics() {
+        s64 now = port_host_time_ns();
+        const char* stage = MR::getCurrentStageName();
+        if (!stage) {
+            stage = "unknown";
+        }
+        s32 scenario = MR::getCurrentScenarioNo();
+        bool sceneChanged = strcmp(stage, sVrCullStage) != 0 || scenario != sVrCullScenario;
+        if (sceneChanged) {
+            snprintf(sVrCullStage, sizeof(sVrCullStage), "%s", stage);
+            sVrCullScenario = scenario;
+            sVrCullStats = VrCullStats();
+            sVrCullReportAt = now + 10000000000ll;
+        } else if (now >= sVrCullReportAt) {
+            if (sVrCullStats.tests) {
+                port_log("perf: VR culling %s scenario %d: %llu tests (%llu distance-limited), %llu clipped, %llu visible; visible below 1%% %llu, "
+                         "0.5%% %llu, 0.25%% %llu",
+                         sVrCullStage, sVrCullScenario, (unsigned long long)sVrCullStats.tests,
+                         (unsigned long long)sVrCullStats.distanceTests, (unsigned long long)sVrCullStats.clipped,
+                         (unsigned long long)sVrCullStats.visible, (unsigned long long)sVrCullStats.belowOnePercent,
+                         (unsigned long long)sVrCullStats.belowHalfPercent, (unsigned long long)sVrCullStats.belowQuarterPercent);
+            }
+            sVrCullStats = VrCullStats();
+            sVrCullReportAt = now + 10000000000ll;
+        }
+
+        float view[12], tanX;
+        sVrCullViewValid = port_vr_cull_view(view, &tanX, &sVrCullTanY) != 0;
+        if (sVrCullViewValid) {
+            sVrCullEye.set(view[3], view[7], view[11]);
+        }
+    }
+}
+#endif
 
 void ClippingJudge_FORCE_MATCH_SDATA2() {
     0.0f;
@@ -25,6 +115,9 @@ void ClippingJudge::init(const JMapInfoIter& rIter) {
 }
 
 void ClippingJudge::movement() {
+#ifdef TARGET_PC
+    updateVrCullDiagnostics();
+#endif
     calcViewingVolume(&mFrustum, MR::getFarZ());
 
     for (u32 i = 1; i < 8; i++) {
@@ -33,11 +126,19 @@ void ClippingJudge::movement() {
 }
 
 bool ClippingJudge::isJudgedToClipFrustum(const TVec3f& rVec, f32 a2) const {
-    return !mFrustum.mayIntersectBall3(rVec, a2);
+    bool clipped = !mFrustum.mayIntersectBall3(rVec, a2);
+#ifdef TARGET_PC
+    noteVrCullTest(rVec, a2, clipped, false);
+#endif
+    return clipped;
 }
 
 bool ClippingJudge::isJudgedToClipFrustum(const TVec3f& rVec, f32 a2, s32 index) const {
-    return (!index) ? !mFrustum.mayIntersectBall3(rVec, a2) : !mClipFrustums[index].mayIntersectBall3(rVec, a2);
+    bool clipped = (!index) ? !mFrustum.mayIntersectBall3(rVec, a2) : !mClipFrustums[index].mayIntersectBall3(rVec, a2);
+#ifdef TARGET_PC
+    noteVrCullTest(rVec, a2, clipped, index != 0);
+#endif
+    return clipped;
 }
 
 void ClippingJudge::calcViewingVolume(THex3f* pVolume, f32 farClip) {
