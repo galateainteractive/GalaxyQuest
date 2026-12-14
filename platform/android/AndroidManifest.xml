@@ -5,8 +5,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
-    android:versionCode="27"
-    android:versionName="0.1.32-diorama-mr-test27-particle-diagnostics"
+    android:versionCode="28"
+    android:versionName="0.1.33-diorama-mr-test28-adaptive-effects"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />

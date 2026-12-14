@@ -191,6 +191,12 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   colours it from the current world's broad palette. A blue-sky galaxy,
   lava world and green planet therefore give the physical room different
   moods without replacing it with the game's background.
+- **Effect quality** controls newly emitted 3D smoke, trails, sparks and
+  explosions. **Original** keeps every particle. **Adaptive** moves between
+  100%, 75% and 50% emission after sustained GPU pressure, then restores it
+  gradually when there is headroom. **Reduced** keeps emission at 50% for a
+  direct comparison. Existing particles, the HUD, objects, collisions and
+  gameplay are never removed. Original is the default for this test build.
 - **Static diorama** (on by default) keeps the miniature fixed in physical
   space instead of following Mario or rotating with planetary gravity. Mario
   can run on a wall or underneath a planet while remaining upside down from

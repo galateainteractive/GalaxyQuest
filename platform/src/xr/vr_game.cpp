@@ -534,6 +534,11 @@ std::atomic<bool> sPassthroughTint{true};  // tint the real room from the world'
 std::atomic<float> sPassthroughTintStrength{0.78f};
 std::atomic<float> sPassthroughTintR{0.55f}, sPassthroughTintG{0.62f}, sPassthroughTintB{0.90f};
 uint64_t sPassthroughTintSampleFrame = 0;
+// 0: original, 1: adaptive, 2: reduced.  Adaptive starts untouched and
+// moves in 25% steps only after sustained GPU pressure/headroom.
+std::atomic<int> sParticleQuality{0};
+std::atomic<float> sParticleEmissionScale{1.0f};
+int sParticleBusySamples = 0, sParticleHeadroomSamples = 0;
 float sSwapchainScale = 0.0f;    // the eye swapchains' size, fixed when they are made
 float sRefreshRates[8];          // the display's refresh rates (xr_app.cpp)
 int sRefreshRateCount = 0;
@@ -1096,6 +1101,14 @@ extern "C" void port_vr_wipe(int kind, float closed, unsigned int rgb) {
 }
 
 extern "C" int port_vr_diorama(void) { return sDioramaShown.load(); }
+
+extern "C" float port_vr_particle_emission_scale(void) {
+    if (!sDioramaShown.load()) return 1.0f;
+    int quality = sParticleQuality.load();
+    if (quality == 0) return 1.0f;
+    if (quality == 2) return 0.5f;
+    return sParticleEmissionScale.load();
+}
 extern "C" void port_vr_diorama_new_level(void) { sRecenterDiorama.store(2); }
 
 namespace {
@@ -1292,6 +1305,14 @@ vr::Setting sSettings[] = {
      [](float x) { sPassthroughTint.store(x != 0.0f); }},
     {"passthrough_tint_strength", 0.0f, 1.0f, 0.78f, [] { return sPassthroughTintStrength.load(); },
      [](float x) { sPassthroughTintStrength.store(x); }},
+    {"particle_quality", 0.0f, 2.0f, 0.0f, [] { return (float)sParticleQuality.load(); },
+     [](float x) {
+         int quality = (int)lroundf(x);
+         sParticleQuality.store(quality);
+         sParticleEmissionScale.store(quality == 2 ? 0.5f : 1.0f);
+         sParticleBusySamples = sParticleHeadroomSamples = 0;
+         port_log("vr: effect quality %s", quality == 0 ? "original" : quality == 1 ? "adaptive" : "reduced");
+     }},
     {"stereo_screen", 0.0f, 1.0f, 0.0f, FLAG(sStereoScreen)},
     {"stereo_depth", 0.25f, 3.0f, 0.0f, NUMBER(sStereoDepth)},
     {"stereo_far", 0.5f, 1.0f, 0.0f, NUMBER(sStereoFar)},
@@ -1777,6 +1798,10 @@ void updateScale(const vr::FrameInfo& frame, int scaled) {
     if (scaled != sScaled) {
         // Another presentation: it has its own scale, judged afresh.
         sScaled = scaled;
+        if (sParticleQuality.load() == 1 && scaled != kEyeScale) {
+            sParticleEmissionScale.store(1.0f);
+            sParticleBusySamples = sParticleHeadroomSamples = 0;
+        }
         sTimedEyes = sSlowEyes = sMissed = 0;
         sWorstMs = sSecondMs = 0.0f;
         sChangedAt = sNow;
@@ -1970,6 +1995,30 @@ void notePerformance(float appGpuMs, float compositorGpuMs, float gpuUtilization
     float compositor = compositorGpuMs > 0.0f ? compositorGpuMs : 0.0f;
     sMetricBudgetMs = (refreshMs - compositor) * refreshesPerFrame / eyesPerFrame;
     sMetricsAt = sNow;
+    // Particle quality follows the runtime's complete GPU measurement, not
+    // only the eye timer (which misses some tiled-GPU resolves).  Requiring
+    // consecutive samples and using wider recovery thresholds prevents the
+    // amount of effects from oscillating near the boundary.
+    if (sParticleQuality.load() == 1 && sDioramaShown.load() && sScaled == kEyeScale && sMetricBudgetMs > 0.0f) {
+        float ratio = (appGpuMs / eyesPerFrame) / sMetricBudgetMs;
+        bool busy = ratio >= 0.90f || gpuUtilization >= 93.0f;
+        bool headroom = ratio <= 0.72f && (gpuUtilization < 0.0f || gpuUtilization <= 82.0f);
+        sParticleBusySamples = busy ? sParticleBusySamples + 1 : 0;
+        sParticleHeadroomSamples = headroom ? sParticleHeadroomSamples + 1 : 0;
+        float scale = sParticleEmissionScale.load();
+        float changed = scale;
+        if (sParticleBusySamples >= 2 && scale > 0.5f) {
+            changed = fmaxf(0.5f, scale - 0.25f);
+        } else if (sParticleHeadroomSamples >= 4 && scale < 1.0f) {
+            changed = fminf(1.0f, scale + 0.25f);
+        }
+        if (changed != scale) {
+            sParticleEmissionScale.store(changed);
+            sParticleBusySamples = sParticleHeadroomSamples = 0;
+            port_log("vr: adaptive effects %.0f%% (app GPU %.0f%% of budget, utilization %.0f%%)", changed * 100.0f, ratio * 100.0f,
+                     gpuUtilization);
+        }
+    }
     // Frames drawn at a scale that follows the load only (the diorama, the
     // screen's 3D pictures), at the current scale, and not just after a
     // change (the counter trails a frame or two).

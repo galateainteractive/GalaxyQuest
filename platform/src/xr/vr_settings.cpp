@@ -162,6 +162,11 @@ void skipText(float value, char* out, size_t size) {
 
 void spinStrengthText(float value, char* out, size_t size) { snprintf(out, size, "%.0f%%", value * 100.0f); }
 
+void particleQualityText(float value, char* out, size_t size) {
+    int mode = (int)lroundf(value);
+    snprintf(out, size, "%s", mode <= 0 ? "Original" : mode == 1 ? "Adaptive" : "Reduced");
+}
+
 void marginText(float value, char* out, size_t size) {
     if (value < 0.005f) {
         snprintf(out, size, "Off");
@@ -237,6 +242,8 @@ const Item kDioramaItems[] = {
     {"diorama_scale", "World size", "0.1 is tiny; 1.0 is the usual size", kStepper, 0.1f, 3.0f, 0.1f, "%.1f"},
     {"passthrough_sky", "Sky background", "Show this world's real sky behind the diorama", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
     {"passthrough_tint", "Room color tint", "Keep the real room; borrow this world's sky color", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
+    {"particle_quality", "Effect quality", "3D smoke, trails, sparks and explosions", kStepper, 0.0f, 2.0f, 1.0f, nullptr, nullptr, nullptr,
+     nullptr, particleQualityText},
     {"static_diorama", "Static diorama", "Fixed world; two grips can turn it in 3D", kSwitch},
     {"diorama_align_mario", "Align static world", "Turn around Mario until he stands upright", kAction, 0, 0, 0, nullptr, staticDioramaOn, nullptr,
      nullptr, alignMarioText, alignMarioGet, alignMarioSet},
@@ -288,7 +295,7 @@ struct Tab {
     const Item* items;
     int count;
 };
-const int kMaxItems = 9;  // on a tab
+const int kMaxItems = 10;  // on a tab
 #define TAB(name, items) {name, items, (int)(sizeof(items) / sizeof(items[0]))}
 #define FITS(items) static_assert(sizeof(items) / sizeof(items[0]) <= kMaxItems, "too many settings on a tab")
 const Tab kTabs[] = {TAB("Screen", kScreenItems), TAB("Diorama", kDioramaItems), TAB("Motion", kMotionItems), TAB("Picture", kPictureItems),
@@ -407,11 +414,20 @@ void setupPose() {
 // The top of item `index`'s row on the current tab.
 float rowTop(int index) {
     float y = kRowsTop;
+    // The Diorama page has one extra quality choice.  Compact only this page
+    // enough to keep all controls visible; the slider still occupies two
+    // rows and the other tabs retain their established spacing.
+    float rowH = sTab == 1 ? 112.0f : kRowH;
     for (int i = 0; i < index; i++) {
-        y += kTabs[sTab].items[i].kind == kSlider ? 2.0f * kRowH : kRowH;
+        y += kTabs[sTab].items[i].kind == kSlider ? 2.0f * rowH : rowH;
     }
     return y;
 }
+
+float currentRowH() { return sTab == 1 ? 112.0f : kRowH; }
+float currentControlY() { return sTab == 1 ? 38.0f : kControlY; }
+float currentHintY() { return sTab == 1 ? 86.0f : 96.0f; }
+float currentSliderY() { return sTab == 1 ? 150.0f : kSliderY; }
 
 // The parts that never change: background and title.
 void drawStatic() {
@@ -482,11 +498,11 @@ void drawPanel() {
         if (i > 0) {
             c.roundRect(32, top - 1.0f, kTexW - 32, top + 1.0f, 1.0f, line);
         }
-        c.text(32, top + kControlY + 10.0f, kFontSmall, item.label, live ? bright : dim);
+        c.text(32, top + currentControlY() + 10.0f, kFontSmall, item.label, live ? bright : dim);
         itemHint(item, text, sizeof(text));
-        c.text(32, top + 96.0f, kFontSmall, text, dim);
+        c.text(32, top + currentHintY(), kFontSmall, text, dim);
         itemText(item, value, text, sizeof(text));
-        float y = top + kControlY;
+        float y = top + currentControlY();
         if (item.kind == kSwitch) {
             Hit h{kToggle, i};
             bool on = value != 0.0f;
@@ -506,8 +522,8 @@ void drawPanel() {
             drawButton({kPlus, i}, kStepPlusX, y, true, live);
             c.text((kStepMinusX + kStepPlusX) * 0.5f, y + 10, kFontSmall, text, live ? white : dim, 1);
         } else {
-            c.text(608, top + kControlY + 14.0f, kFontLarge, text, live ? white : dim, 2);
-            float sy = top + kSliderY;
+            c.text(608, top + currentControlY() + 14.0f, kFontLarge, text, live ? white : dim, 2);
+            float sy = top + currentSliderY();
             drawButton({kMinus, i}, kSliderMinusX, sy, false, live);
             drawButton({kPlus, i}, kSliderPlusX, sy, true, live);
             // The track, the part up to the knob, and the knob; the default
@@ -724,14 +740,14 @@ Hit hitAt(float x, float y) {
     for (int i = 0; i < tab.count; i++) {
         const Item& item = tab.items[i];
         float top = rowTop(i);
-        float cy = top + kControlY;
+        float cy = top + currentControlY();
         if (item.kind == kSwitch || item.kind == kAction) {
-            if (x >= 24.0f && x <= kTexW - 16.0f && y >= top + 4.0f && y <= top + kRowH - 4.0f) return {kToggle, i};  // the whole row
+            if (x >= 24.0f && x <= kTexW - 16.0f && y >= top + 4.0f && y <= top + currentRowH() - 4.0f) return {kToggle, i};  // the whole row
         } else if (item.kind == kStepper) {
             if (near(x, y, kStepMinusX, cy, kButtonR + 10.0f)) return {kMinus, i};
             if (near(x, y, kStepPlusX, cy, kButtonR + 10.0f)) return {kPlus, i};
         } else {
-            float sy = top + kSliderY;
+            float sy = top + currentSliderY();
             if (near(x, y, kSliderMinusX, sy, kButtonR + 10.0f)) return {kMinus, i};
             if (near(x, y, kSliderPlusX, sy, kButtonR + 10.0f)) return {kPlus, i};
             if (x >= kTrackX0 - 16.0f && x <= kTrackX1 + 16.0f && y >= sy - 34.0f && y <= sy + 34.0f) return {kTrack, i};

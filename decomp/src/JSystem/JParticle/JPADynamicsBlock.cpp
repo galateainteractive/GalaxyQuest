@@ -2,6 +2,8 @@
 #include "JSystem/JMath/JMATrigonometric.hpp"
 #include "JSystem/JParticle/JPAEmitter.hpp"
 
+extern "C" float port_vr_particle_emission_scale(void);
+
 namespace {
     inline f32 JPASinShort(s16 v) {
         return JMath::sSinCosTable.table[static_cast< u16 >(v) >> 2].a1;
@@ -179,7 +181,8 @@ void JPADynamicsBlock::create(JPAEmitterWorkData* work) {
         } else {
             f32 rateRndm = getRateRndm();
             JPABaseEmitter* emtr = work->mpEmtr;
-            f32 newPtclCount = emtr->mRate * (rateRndm * emtr->get_r_zp() + 1.0f);
+            f32 emissionScale = emtr->mGroupID <= 5 ? port_vr_particle_emission_scale() : 1.0f;
+            f32 newPtclCount = emtr->mRate * emissionScale * (rateRndm * emtr->get_r_zp() + 1.0f);
             f32 newEmitCount = emtr->mEmitCount + newPtclCount;
             emtr->mEmitCount = newEmitCount;
             emitCount = (s32)newEmitCount;
