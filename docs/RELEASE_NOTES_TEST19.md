@@ -1,7 +1,8 @@
 # 0.1.24 Diorama MR test 19
 
-Superseded by test 20: headset testing showed that an immediate SpaceWarp
-reconnection still entered Horizon OS's post-recording instability window.
+Superseded by test 22. The recording-resume experiment was removed after
+device logs showed that `xrWaitFrame` remained regular while the compositor
+was presenting stale frames. The adaptive launcher icon is retained.
 
 This test build keeps the same Android package and player data as test 18.
 Installing it as an update preserves the converted game files, settings and

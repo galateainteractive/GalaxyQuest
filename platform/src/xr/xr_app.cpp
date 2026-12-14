@@ -157,16 +157,6 @@ struct App {
     XrTime lastRetraceTime = 0; // SpaceWarp: display time of the frame that started the last game frame
     bool warpSkip = false;      // the frame just rendered is not to be extrapolated
     XrPosef warpDelta{};        // its app-space delta pose
-    // After a system overlay returns focus, watch the actual xrWaitFrame
-    // cadence.  Stopping Quest recording can leave the runtime serving only
-    // about 20 frames/s until its session is suspended and resumed.
-    int64_t focusLostNs = 0;
-    bool resumeWatch = false;
-    int64_t resumeWatchStartNs = 0, resumeLastFrameNs = 0;
-    int resumeBadFrames = 0, resumeGoodFrames = 0;
-    bool sessionResetInProgress = false;
-    int64_t sessionResetStartedNs = 0;
-    int64_t sessionResetCooldownNs = 0;
 
     // Input
     XrActionSet actionSet = XR_NULL_HANDLE;
@@ -1183,8 +1173,6 @@ void updateFocus(App& a) {
     }
     a.focused = focused;
     if (!focused) {
-        a.focusLostNs = port_host_time_ns();
-        a.resumeWatch = false;
         uint32_t flags = gpu::renderer().camera().flags;
         a.pausedInGameplay = (flags & PORT_GX_CAMERA_DIORAMA) && !(flags & PORT_GX_CAMERA_POINTER_UI);
         if (a.sessionRunning) {
@@ -1196,29 +1184,9 @@ void updateFocus(App& a) {
             }
         }
         a.lastRumble = 0;
-    } else {
-        int64_t now = port_host_time_ns();
-        if (a.sessionResetInProgress) {
-            // The short Android helper activity produced the same lifecycle
-            // as headset standby: STOPPING/IDLE, then READY/FOCUSED.
-            a.sessionResetInProgress = false;
-            a.sessionResetStartedNs = 0;
-            a.sessionResetCooldownNs = now + 5000000000ll;
-            a.resumeWatch = false;
-            port_log("vr: automatic XR session reset completed");
-        } else if (a.focusLostNs && now >= a.sessionResetCooldownNs) {
-            a.resumeWatch = true;
-            a.resumeWatchStartNs = now;
-            a.resumeLastFrameNs = 0;
-            a.resumeBadFrames = 0;
-            a.resumeGoodFrames = 0;
-            port_log("vr: watching frame cadence after system overlay");
-        }
-        a.focusLostNs = 0;
-        if (a.pausedInGameplay) {
-            port_input_request_pause();  // back from the system menu: the game's pause menu
-            a.pausedInGameplay = false;
-        }
+    } else if (a.pausedInGameplay) {
+        port_input_request_pause();  // back from the system menu: the game's pause menu
+        a.pausedInGameplay = false;
     }
     port_set_paused(!focused);
 }
@@ -1242,17 +1210,6 @@ void handleEvents(App& a, bool& quit) {
                 a.sessionRunning = true;
                 a.facePlayerDue = true;
                 a.faceWatchStart = true;
-                // A real session restart (standby, or our recovery activity)
-                // clears the runtime's frame state.  Clear the matching app
-                // history before its first new frame as well.
-                a.lastDisplayTime = 0;
-                a.lastWorkNs = 0;
-                a.warp = false;
-                a.warpFrames = 0;
-                a.warpLastTime = 0;
-                a.lastRetraceTime = 0;
-                a.warpSkip = true;
-                vr::resetMotionHistory();
                 requestRefreshRate(a);
                 requestPerformanceLevels(a);
             } else if (a.state == XR_SESSION_STATE_STOPPING) {
@@ -1346,7 +1303,6 @@ void setTiltedAppSpace(App& a) {
 }
 
 void dropHeldEye(App& a);
-bool requestSessionResetActivity(App& a);
 
 void updateAppSpace(App& a, XrTime time) {
     if (a.levelValid && vr::viewTilt() != a.tiltApplied) {
@@ -1636,41 +1592,6 @@ void renderFrame(App& a) {
     XrFrameState fs{XR_TYPE_FRAME_STATE};
     XR_CHECK(xrWaitFrame(a.session, &wi, &fs));
     a.workStartNs = port_host_time_ns();
-    if (a.sessionResetInProgress && a.focused && a.sessionResetStartedNs &&
-        a.workStartNs - a.sessionResetStartedNs > 3000000000ll) {
-        // startActivity is asynchronous.  Never leave the game paused if
-        // Android accepted the intent but could not display the helper.
-        port_log("vr: automatic XR session reset timed out");
-        a.sessionResetInProgress = false;
-        a.sessionResetStartedNs = 0;
-        a.sessionResetCooldownNs = a.workStartNs + 5000000000ll;
-        port_set_paused(false);
-    }
-    bool resetAfterFrame = false;
-    if (a.resumeWatch && a.focused) {
-        int64_t elapsed = a.workStartNs - a.resumeWatchStartNs;
-        if (a.resumeLastFrameNs) {
-            int64_t gap = a.workStartNs - a.resumeLastFrameNs;
-            if (gap > 35000000ll) {
-                a.resumeBadFrames++;
-                a.resumeGoodFrames = 0;
-            } else if (gap < 25000000ll) {
-                a.resumeGoodFrames++;
-            }
-        }
-        a.resumeLastFrameNs = a.workStartNs;
-        // Three 35+ ms waits in the first moments after an overlay are far
-        // outside the normal 16.7 ms AppSW cadence.  This is the signature
-        // seen after Meta recording teardown (20 FPS and stale frames).
-        if (elapsed >= 250000000ll && a.resumeBadFrames >= 3) {
-            port_log("vr: unstable after overlay (%d long waits): resetting XR session", a.resumeBadFrames);
-            a.resumeWatch = false;
-            resetAfterFrame = true;
-        } else if (a.resumeGoodFrames >= 60 || elapsed >= 2000000000ll) {
-            port_log("vr: frame cadence stable after overlay (%d long waits)", a.resumeBadFrames);
-            a.resumeWatch = false;
-        }
-    }
     XrFrameBeginInfo bi{XR_TYPE_FRAME_BEGIN_INFO};
     XR_CHECK(xrBeginFrame(a.session, &bi));
     updateAppSpace(a, fs.predictedDisplayTime);
@@ -1689,9 +1610,6 @@ void renderFrame(App& a) {
         a.warpFrames = 0;
         a.warpLastTime = 0;
         a.lastRetraceTime = 0;
-        if (warp) {
-            vr::resetMotionHistory();
-        }
     }
     // The display's refresh (the runtime's frame period may be the frame
     // loop's instead while SpaceWarp halves it).
@@ -2022,63 +1940,17 @@ void renderFrame(App& a) {
         int refreshes = warpFrame ? 2 : 1;
         vr::notePerformance(app, compositor, util, eyes, refreshes, refresh / 1e6f);
     }
-    if (resetAfterFrame) {
-        // Finish the current OpenXR frame before Android moves the immersive
-        // activity to the background.  The helper returns automatically.
-        port_set_paused(true);
-        a.sessionResetInProgress = requestSessionResetActivity(a);
-        if (a.sessionResetInProgress) {
-            a.sessionResetStartedNs = port_host_time_ns();
-        } else {
-            port_log("vr: automatic XR session reset could not start");
-            port_set_paused(false);
-            a.sessionResetCooldownNs = port_host_time_ns() + 5000000000ll;
-        }
-    }
 }
 
-// Android services reached from the native activity through JNI.
+// Android's all files access (MANAGE_EXTERNAL_STORAGE), through JNI (the app
+// has no Java code): whether the app has it, and opening the settings page
+// where the player grants it.
 JNIEnv* jniEnv(App& a) {
     JNIEnv* env = nullptr;
     if (a.android->activity->vm->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK) {
         a.android->activity->vm->AttachCurrentThread(&env, nullptr);
     }
     return env;
-}
-
-bool requestSessionResetActivity(App& a) {
-    JNIEnv* env = jniEnv(a);
-    if (!env) return false;
-
-    bool ok = false;
-    jobject activity = a.android->activity->clazz;
-    jclass activityCls = env->GetObjectClass(activity);
-    jclass intentCls = env->FindClass("android/content/Intent");
-    jmethodID intentCtor = intentCls ? env->GetMethodID(intentCls, "<init>", "()V") : nullptr;
-    jmethodID setClassName = intentCls ? env->GetMethodID(
-                                                intentCls, "setClassName",
-                                                "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;")
-                                      : nullptr;
-    jmethodID startActivity = activityCls ? env->GetMethodID(
-                                                   activityCls, "startActivity",
-                                                   "(Landroid/content/Intent;)V")
-                                           : nullptr;
-    jobject intent = intentCtor ? env->NewObject(intentCls, intentCtor) : nullptr;
-    jstring className = env->NewStringUTF(
-        "com.galateainteractive.galaxyquest.tabletopmr.SessionResetActivity");
-    if (intent && setClassName && startActivity && className) {
-        env->CallObjectMethod(intent, setClassName, activity, className);
-        if (!env->ExceptionCheck()) {
-            env->CallVoidMethod(activity, startActivity, intent);
-            ok = !env->ExceptionCheck();
-        }
-    }
-    if (env->ExceptionCheck()) env->ExceptionClear();
-    if (className) env->DeleteLocalRef(className);
-    if (intent) env->DeleteLocalRef(intent);
-    if (intentCls) env->DeleteLocalRef(intentCls);
-    if (activityCls) env->DeleteLocalRef(activityCls);
-    return ok;
 }
 
 bool hasAllFilesAccess(App& a) {
