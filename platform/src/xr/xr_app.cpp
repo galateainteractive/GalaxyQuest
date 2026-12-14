@@ -127,7 +127,6 @@ struct App {
     float captureDropBaseline = -1.0f, captureDropLast = -1.0f;
     int captureDropRisingSamples = 0;
     bool sessionRecreatePending = false;
-    int64_t sessionRecreateCooldownNs = 0;
     // The panels with text as quad layers over the eye layer (vr::uiLayer).
     Swapchain ui[vr::kUiLayerCount];
     bool uiHasImage[vr::kUiLayerCount] = {};
@@ -216,8 +215,6 @@ App gApp;
 PortInputEvent gScript[1024];
 int gScriptCount = 0;
 int64_t gBootNs = 0;
-int64_t gDebugSessionResetNs = 0;
-bool gDebugSessionResetDone = false;
 // The game runs once its files are found (port_boot); until then the setup
 // screen is up (vr_setup.cpp) and the frame loop only draws it.
 bool gBooted = false;
@@ -1203,7 +1200,7 @@ void updateFocus(App& a) {
         a.lastRumble = 0;
     } else {
         int64_t now = port_host_time_ns();
-        if (a.overlayInterrupted && a.droppedFramePath != XR_NULL_PATH && now >= a.sessionRecreateCooldownNs) {
+        if (a.overlayInterrupted && a.droppedFramePath != XR_NULL_PATH) {
             a.captureWatch = true;
             a.captureWatchStartNs = now;
             a.captureWatchCheckNs = 0;
@@ -1635,7 +1632,6 @@ void recreateXrSession(App& a) {
     a.droppedFramePath = XR_NULL_PATH;
     a.appGpuPath = a.compositorGpuPath = a.gpuUtilPath = XR_NULL_PATH;
     a.overlayInterrupted = false;
-    a.sessionRecreateCooldownNs = port_host_time_ns() + 10000000000ll;
 
     initSession(a);
     initUiLayers(a);
@@ -1645,12 +1641,6 @@ void recreateXrSession(App& a) {
 
 void watchCompositorAfterOverlay(App& a) {
     int64_t now = port_host_time_ns();
-    if (!gDebugSessionResetDone && gDebugSessionResetNs && now >= gDebugSessionResetNs) {
-        gDebugSessionResetDone = true;
-        a.sessionRecreatePending = true;
-        port_log("vr: PETARI_XR_RESET_MS requested a session rebuild");
-        return;
-    }
     if (!a.captureWatch || !a.focused || a.droppedFramePath == XR_NULL_PATH) return;
     if (a.captureWatchCheckNs && now - a.captureWatchCheckNs < 100000000ll) return;
     a.captureWatchCheckNs = now;
@@ -2244,10 +2234,6 @@ extern "C" __attribute__((visibility("default"))) void port_android_main(android
 
     // The boot time, for debug hooks timed from it (PETARI_INPUT, PETARI_WARP).
     gBootNs = port_host_time_ns();
-    if (const char* resetMs = getenv("PETARI_XR_RESET_MS")) {
-        int ms = atoi(resetMs);
-        if (ms > 0) gDebugSessionResetNs = gBootNs + (int64_t)ms * 1000000ll;
-    }
     char bootMs[32];
     snprintf(bootMs, sizeof(bootMs), "%lld", (long long)(gBootNs / 1000000));
     setenv("PETARI_T0_MS", bootMs, 1);
