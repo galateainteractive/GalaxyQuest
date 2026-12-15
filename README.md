@@ -68,9 +68,11 @@ game in VR through OpenXR.
 - **Direct galaxy and mission selection** is available from the in-headset
   settings for testing and exploration without changing save progress.
 - **Quest-aware presentation and performance.** Dynamic resolution rises when
-  GPU time permits, protects water-heavy scenes when necessary, and keeps HUD,
-  menu and text layers sharp. A giant virtual screen and stereoscopic 3D remain
-  available for cutscenes or for playing from the original game camera.
+  GPU time permits, and adaptive effect quality gently reduces newly emitted
+  3D smoke, trails, sparks and explosions only after sustained GPU pressure.
+  HUD, gameplay objects, collisions, menus and text are never removed. A giant
+  virtual screen and stereoscopic 3D remain available for cutscenes or for
+  playing from the original game camera.
 
 ## What's different from the Wii version
 
@@ -149,8 +151,8 @@ story and saves all come from the game's own code and your own game files.
 - A **computer** with about 16 GB free (10 GB if your disc is already
   extracted). The installer runs on **Windows**; macOS and Linux users can
   follow the [manual installation steps](#installing-manually) below.
-- The [**Windows installer**](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe)
-  from the [Diorama MR test 18 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.23-tabletop-mr-test18).
+- The [**Windows installer**](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.38-diorama-mr-test33/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe)
+  from the [Diorama MR test 33 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.38-diorama-mr-test33).
   It includes the APK, converter, Python, DolphinTool and adb, so no separate
   downloads or terminal commands are needed.
 
@@ -163,7 +165,7 @@ story and saves all come from the game's own code and your own game files.
    [step 1 below](#1-turn-on-developer-mode-on-the-headset) or
    [Meta's setup guide](https://developers.meta.com/horizon/documentation/android-apps/enable-developer-mode).
 2. Download and open
-   [`Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe).
+   [`Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.38-diorama-mr-test33/Super-Mario-Galaxy-Diorama-MR-Installer-windows-x86_64.exe).
 3. Click **Choose disc** and select your own Super Mario Galaxy ISO, RVZ or
    WBFS image. If you have already extracted the disc, select **Use extracted
    folder** and choose that folder or its `DATA` folder.
@@ -191,11 +193,11 @@ original steps below. You need three free programs on your computer:
 - [Dolphin](https://dolphin-emu.org/), which extracts the disc.
 
 You also need the two downloads of the
-[Diorama MR test 18 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.23-tabletop-mr-test18):
+[Diorama MR test 33 release](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/tag/v0.1.38-diorama-mr-test33):
 
-- [`Super-Mario-Galaxy-Diorama-MR.apk`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR.apk),
+- [`Super-Mario-Galaxy-Diorama-MR.apk`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.38-diorama-mr-test33/Super-Mario-Galaxy-Diorama-MR.apk),
   the app;
-- [`Super-Mario-Galaxy-Diorama-MR-converter.zip`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.23-tabletop-mr-test18/Super-Mario-Galaxy-Diorama-MR-converter.zip),
+- [`Super-Mario-Galaxy-Diorama-MR-converter.zip`](https://github.com/galateainteractive/super-mario-galaxy-diorama-mr/releases/download/v0.1.38-diorama-mr-test33/Super-Mario-Galaxy-Diorama-MR-converter.zip),
   the Python scripts (`.py` files) that convert your game files and copy
   them to the headset.
 

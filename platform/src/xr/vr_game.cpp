@@ -536,7 +536,7 @@ std::atomic<float> sPassthroughTintR{0.55f}, sPassthroughTintG{0.62f}, sPassthro
 uint64_t sPassthroughTintSampleFrame = 0;
 // 0: original, 1: adaptive, 2: reduced.  Adaptive starts untouched and
 // moves in 25% steps only after sustained GPU pressure/headroom.
-std::atomic<int> sParticleQuality{0};
+std::atomic<int> sParticleQuality{1};
 std::atomic<float> sParticleEmissionScale{1.0f};
 int sParticleBusySamples = 0, sParticleHeadroomSamples = 0;
 float sSwapchainScale = 0.0f;    // the eye swapchains' size, fixed when they are made

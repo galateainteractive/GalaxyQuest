@@ -5,8 +5,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.galateainteractive.galaxyquest.tabletopmr"
-    android:versionCode="28"
-    android:versionName="0.1.33-diorama-mr-test28-adaptive-effects"
+    android:versionCode="33"
+    android:versionName="0.1.38-diorama-mr-test33"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="34" />
@@ -49,7 +49,6 @@
     <application
         android:label="Super Mario Galaxy Diorama MR"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:hasCode="false"
         android:debuggable="true"

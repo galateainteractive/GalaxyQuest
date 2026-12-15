@@ -196,7 +196,7 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   100%, 75% and 50% emission after sustained GPU pressure, then restores it
   gradually when there is headroom. **Reduced** keeps emission at 50% for a
   direct comparison. Existing particles, the HUD, objects, collisions and
-  gameplay are never removed. Original is the default for this test build.
+  gameplay are never removed. Adaptive is the default.
 - **Static diorama** (on by default) keeps the miniature fixed in physical
   space instead of following Mario or rotating with planetary gravity. Mario
   can run on a wall or underneath a planet while remaining upside down from
@@ -421,6 +421,11 @@ passthrough_sky = 0
 passthrough_sky_strength = 0.20
 passthrough_tint = 1
 passthrough_tint_strength = 0.78
+# Newly emitted 3D smoke, trails, sparks and explosions: 0 keeps the
+# original emission, 1 adapts between 100%, 75% and 50% under sustained GPU
+# pressure (the default), and 2 holds it at 50%. Gameplay objects and the HUD
+# are never removed.
+particle_quality = 1
 # The screen in stereoscopic 3D (1; 0, the default, shows both eyes the
 # same picture): the giant screen, or the diorama's flights and cutscenes.
 # stereo_depth is how deep it looks (0.25 to 3, "3D depth" on the VR

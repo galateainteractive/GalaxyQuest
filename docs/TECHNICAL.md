@@ -106,7 +106,7 @@ Technical notes for people working on the port. For playing, see the
   twice (a doubled, smeared look on grass and flowers). Without it (the
   `space_warp` setting) each game frame stays up for exactly two
   refreshes. The render resolution adapts to the GPU load (dynamic
-  resolution), from 0.8 to 1.6 times the headset's recommended eye size.
+  resolution), from 0.7 to 1.6 times the headset's recommended eye size.
 
 ## Status in detail
 
@@ -277,7 +277,7 @@ In the diorama:
   stops just short of the far plane, so the compositor keeps the motion
   vectors given there.
 - Dynamic resolution (`vr_game.cpp`): each eye renders into a target of
-  the current scale, between 0.8 and the `resolution` setting (1.6 times
+  the current scale, between 0.7 and the `resolution` setting (1.6 times
   the recommended size); the composite resamples it into swapchains of a
   fixed size (the setting, at most 1.25 times the recommended size, about
   the display's own density in the middle). Targets exactly the size
