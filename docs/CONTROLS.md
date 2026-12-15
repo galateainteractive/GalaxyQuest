@@ -301,6 +301,12 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   immediately to both controllers; B and Y still spin as usual.
 - **Hold A to skip**: how long to hold A to skip a cutscene or a dialogue,
   1 s by default; at 0 ("Off") nothing is skipped.
+- **Mario gloves** (on by default): places the game's own glove models over
+  the tracked controller or hand poses at a fixed physical size.
+- **Hand HUD** (on by default): shows compact life, star-bit and contextual
+  counters above the hands during gameplay. If either hand is no longer
+  tracked, or dialogue, a pointer interface or a menu opens, the full HUD
+  panel returns automatically.
 
 **Level**
 
@@ -415,6 +421,10 @@ static_diorama = 1
 # keeps important distant sounds audible (0 to 0.75).
 spatial_audio = 1
 spatial_audio_min_volume = 0.15
+# Show Mario's glove meshes on the tracked hands and move compact gameplay
+# counters above them. Both are enabled by default.
+vr_hands = 1
+hand_hud = 1
 # Two independent passthrough treatments: restore a soft rendered sky behind
 # the diorama, or keep the real room and colour it from the world's palette.
 passthrough_sky = 0

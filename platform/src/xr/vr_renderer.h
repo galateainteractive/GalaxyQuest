@@ -171,6 +171,10 @@ bool tabletopActive();
 // is held. One hand drags; two hands resize and turn from their relative
 // positions. Controller wrist orientation is deliberately ignored.
 void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]);
+// Latest controller/hand pose in app space.  The game thread uses it to
+// place Mario's glove models in the room, and the renderer anchors the
+// optional compact HUD cards above the hands.
+void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, float grip);
 // SpaceWarp on (the setting, or the settings panel's switch since).
 bool spaceWarp();
 // Meta Quest Super Resolution on the eye images (super_resolution setting).

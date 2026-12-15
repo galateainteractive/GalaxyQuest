@@ -280,6 +280,8 @@ const Item kGameItems[] = {
     {"spin_shake_strength", "Spin shake strength", "Lower needs a gentler shake", kSlider, 0.2f, 1.6f, 0.1f, nullptr, nullptr, nullptr, nullptr,
      spinStrengthText},
     {"skip_hold", "Hold A to skip", "Cutscenes and dialogues", kStepper, 0.0f, 3.0f, 0.25f, nullptr, nullptr, nullptr, nullptr, skipText},
+    {"vr_hands", "Mario gloves", "Show Mario's gloves on your hands", kSwitch},
+    {"hand_hud", "Hand HUD", "Small counters above your hands", kSwitch},
 };
 const Item kLevelItems[] = {
     {"level_stage", "Galaxy", "Choose a destination", kStepper, 0.0f, 44.0f, 1.0f, nullptr, nullptr, nullptr, nullptr, levelStageText,

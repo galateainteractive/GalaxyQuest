@@ -8,6 +8,8 @@
 #include "Game/Util/MathUtil.hpp"
 #include "Game/Util/ModelUtil.hpp"
 
+extern "C" int port_vr_hand_matrix(int hand, float* mtx, float* grip);
+
 void MarioActor::initHand() {
     MR::hideJoint(mModels[0], "HandR0");
     MR::hideJoint(mModels[0], "HandL0");
@@ -164,28 +166,64 @@ void MarioActor::updateHandAtMorph() {
 }
 
 void MarioActor::drawHand() const {
-    if (_A58) {
+    if (!_A58) {
+        if (mPlayerMode == 1) {
+            reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A50))->directDraw(nullptr);
+            reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A54))->directDraw(nullptr);
+        } else if (!MR::isHiddenModel(_A48)) {
+            J3DModelX* model = reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A48));
+            model->setDynamicDL(mDL[mCurrDL], mDLSize);
+            model->directDraw(nullptr);
+
+            model = reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A4C));
+            model->setDynamicDL(mDL[mCurrDL], mDLSize);
+            model->directDraw(nullptr);
+        }
+    }
+
+    Mtx handMtx[2];
+    f32 grip[2];
+    bool visible[2] = {
+        port_vr_hand_matrix(0, &handMtx[0][0][0], &grip[0]) != 0,
+        port_vr_hand_matrix(1, &handMtx[1][0][0], &grip[1]) != 0,
+    };
+    if (!visible[0] && !visible[1]) {
         return;
     }
 
-    if (mPlayerMode == 1) {
-        reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A50))->directDraw(nullptr);
-        reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A54))->directDraw(nullptr);
+    ModelHolder* hands[2] = {_A48, _A4C};
+    const u8 oldPose[2] = {_A59, _A5A};
+    for (int h = 0; h < 2; h++) {
+        if (!visible[h] || hands[h] == nullptr) {
+            continue;
+        }
 
-        return;
+        // Pose 0 is the relaxed/default glove; pose 1 is the first closed
+        // variant. This deliberately stays simple for the Quest prototype.
+        u8 pose = grip[h] > 0.55f ? 1 : 0;
+        if (oldPose[h] <= 7 && oldPose[h] != pose) {
+            MR::hideJoint(MR::getJoint(hands[h], oldPose[h] + 1));
+        }
+        MR::showJoint(MR::getJoint(hands[h], pose + 1));
+        hands[h]->updateMtx(handMtx[h]);
+
+        J3DModelX* model = reinterpret_cast< J3DModelX* >(MR::getJ3DModel(hands[h]));
+        model->setDynamicDL(mDL[mCurrDL], mDLSize);
+        model->directDraw(nullptr);
+
+        if (oldPose[h] != pose) {
+            MR::hideJoint(MR::getJoint(hands[h], pose + 1));
+            if (oldPose[h] <= 7) {
+                MR::showJoint(MR::getJoint(hands[h], oldPose[h] + 1));
+            }
+        }
     }
 
-    if (MR::isHiddenModel(_A48)) {
-        return;
-    }
-
-    J3DModelX* model = reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A48));
-    model->setDynamicDL(mDL[mCurrDL], mDLSize);
-    model->directDraw(nullptr);
-
-    model = reinterpret_cast< J3DModelX* >(MR::getJ3DModel(_A4C));
-    model->setDynamicDL(mDL[mCurrDL], mDLSize);
-    model->directDraw(nullptr);
+    // drawMarioModel can be called again before the next actor update (for
+    // example by a secondary view), so put the ordinary character hands
+    // back immediately instead of leaving the tracked transform behind.
+    _A48->updateMtx(const_cast< TMtx34f& >(_C8C).toMtxPtr());
+    _A4C->updateMtx(const_cast< TMtx34f& >(_CBC).toMtxPtr());
 }
 
 void MarioActor::drawIndirectHand() const {

@@ -38,6 +38,11 @@ position. Its Diorama MR additions include:
   planet in static mode.
 - **Spatial game audio** uses the headset as Galaxy's 3D sound listener while
   retaining a quiet floor for distant Mario and world sounds.
+- **Mario gloves** places the game's own glove meshes over the player's hands
+  at a fixed real-world size. **Hand HUD** moves the small gameplay counters
+  to cards above the hands. Dialogue, character text and menus continue to use
+  the full panel so text is not cropped. Both options are enabled by default
+  and can be changed independently on the **Game** tab.
 - **Sky background** softly restores the level's rendered sky behind the
   miniature. It is optional and off by default because it replaces part of the
   real-room look and costs an additional small sky pass per eye.

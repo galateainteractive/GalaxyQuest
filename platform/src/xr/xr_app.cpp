@@ -172,9 +172,10 @@ struct App {
     // Input
     XrActionSet actionSet = XR_NULL_HANDLE;
     XrAction moveAction, lookAction, aAction, bAction, xAction, yAction, triggerAction, gripAction, menuAction, stickClickAction,
-        aimPoseAction, hapticAction;
+        aimPoseAction, handPoseAction, hapticAction;
     XrPath handPath[2];
     XrSpace aimSpace[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
+    XrSpace handSpace[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
 
     PFN_xrRequestDisplayRefreshRateFB xrRequestDisplayRefreshRateFB = nullptr;
     PFN_xrEnumerateDisplayRefreshRatesFB xrEnumerateDisplayRefreshRatesFB = nullptr;
@@ -652,6 +653,8 @@ void suggest(App& a, const char* profile, bool touchPlus) {
         {a.stickClickAction, path(a, "/user/hand/right/input/thumbstick/click")},
         {a.aimPoseAction, path(a, "/user/hand/left/input/aim/pose")},
         {a.aimPoseAction, path(a, "/user/hand/right/input/aim/pose")},
+        {a.handPoseAction, path(a, "/user/hand/left/input/grip/pose")},
+        {a.handPoseAction, path(a, "/user/hand/right/input/grip/pose")},
         {a.hapticAction, path(a, "/user/hand/left/output/haptic")},
         {a.hapticAction, path(a, "/user/hand/right/output/haptic")},
     };
@@ -682,6 +685,7 @@ void initActions(App& a) {
     a.menuAction = makeAction(a, "menu", XR_ACTION_TYPE_BOOLEAN_INPUT, false);
     a.stickClickAction = makeAction(a, "stick_click", XR_ACTION_TYPE_BOOLEAN_INPUT, true);
     a.aimPoseAction = makeAction(a, "aim_pose", XR_ACTION_TYPE_POSE_INPUT, true);
+    a.handPoseAction = makeAction(a, "hand_pose", XR_ACTION_TYPE_POSE_INPUT, true);
     a.hapticAction = makeAction(a, "haptic", XR_ACTION_TYPE_VIBRATION_OUTPUT, true);
 
     if (a.hasTouchPlus) {
@@ -718,6 +722,8 @@ void initSession(App& a) {
         asci.subactionPath = a.handPath[h];
         asci.poseInActionSpace.orientation.w = 1.0f;
         XR_CHECK(xrCreateActionSpace(a.session, &asci, &a.aimSpace[h]));
+        asci.action = a.handPoseAction;
+        XR_CHECK(xrCreateActionSpace(a.session, &asci, &a.handSpace[h]));
     }
 
     uint32_t viewCount = 0;
@@ -962,6 +968,23 @@ void updateInput(App& a, XrTime time) {
     pad.stickX = move.x;
     pad.stickY = move.y;
     float grip[2] = {getFloat(a, a.gripAction, a.handPath[0]), getFloat(a, a.gripAction, a.handPath[1])};
+    // The grip position follows the palm; the aim orientation points the
+    // glove's fingers naturally along the controller.  Hand tracking also
+    // exposes these standard action poses on Quest.
+    constexpr XrSpaceLocationFlags poseValid = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
+    for (int h = 0; h < 2; h++) {
+        XrSpaceLocation palm{XR_TYPE_SPACE_LOCATION};
+        XrSpaceLocation aim{XR_TYPE_SPACE_LOCATION};
+        bool palmOk = XR_SUCCEEDED(xrLocateSpace(a.handSpace[h], a.appSpace, time, &palm)) && (palm.locationFlags & poseValid) == poseValid;
+        bool aimOk = XR_SUCCEEDED(xrLocateSpace(a.aimSpace[h], a.appSpace, time, &aim)) &&
+                     (aim.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT);
+        if (palmOk) {
+            const XrQuaternionf& q = aimOk ? aim.pose.orientation : palm.pose.orientation;
+            vr::setHandPose(h, true, {palm.pose.position.x, palm.pose.position.y, palm.pose.position.z}, {q.x, q.y, q.z, q.w}, grip[h]);
+        } else {
+            vr::setHandPose(h, false, {}, {}, grip[h]);
+        }
+    }
     xm::Vec3 tabletopHands[2]{};
     uint32_t tabletopMask = 0;
     if (vr::tabletopActive()) {
@@ -1608,6 +1631,7 @@ void recreateXrSession(App& a) {
     // Every handle below belonged to the destroyed session.
     a.appSpace = a.localSpace = a.viewSpace = XR_NULL_HANDLE;
     a.aimSpace[0] = a.aimSpace[1] = XR_NULL_HANDLE;
+    a.handSpace[0] = a.handSpace[1] = XR_NULL_HANDLE;
     a.passthrough = XR_NULL_HANDLE;
     a.passthroughLayer = XR_NULL_HANDLE;
     a.passthroughColorLut = XR_NULL_HANDLE;
@@ -1662,8 +1686,9 @@ void watchCompositorAfterOverlay(App& a) {
     a.captureDropLast = dropped;
     int64_t elapsed = now - a.captureWatchStartNs;
     float added = dropped - a.captureDropBaseline;
-    if (elapsed >= 400000000ll && added >= 12.0f && a.captureDropRisingSamples >= 3) {
-        port_log("vr: compositor remained stale after focus (+%.0f drops): rebuilding session", added);
+    if (elapsed >= 400000000ll && added >= 12.0f) {
+        port_log("vr: compositor remained stale after focus (+%.0f drops in %d rises): rebuilding session",
+                 added, a.captureDropRisingSamples);
         a.captureWatch = false;
         a.sessionRecreatePending = true;
     } else if (elapsed >= 4000000000ll) {

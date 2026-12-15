@@ -747,6 +747,12 @@ void GameScene::draw3D() const {
         if (pointerMode <= StarPointerMode_PictureBook || domeSelect) {
             flags |= PORT_GX_CAMERA_POINTER_UI;
         }
+        // Full conversations and the small automatic speech balloons are
+        // both text UI. The latter are deliberately excluded by
+        // isSystemTalking(), so test the balloon holder as well.
+        if (MR::isSystemTalking() || MR::isActiveTalkBalloonShort()) {
+            flags |= PORT_GX_CAMERA_TEXT_UI;
+        }
         cam[27] = cam[28] = cam[29] = 0.0f;
         cam[30] = cam[31] = cam[32] = 0.0f;
         if (MR::isExistMario()) {

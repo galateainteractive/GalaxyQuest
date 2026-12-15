@@ -256,10 +256,13 @@ void main() {
 
 const char* kQuadVs = R"(#version 320 es
 uniform mat4 uMvp;
+uniform vec4 uUvRect;
 out vec2 vUv;
 void main() {
     vec2 p = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-    vUv = vec2(p.x, p.y);
+    vec4 rect = uUvRect;
+    if (rect.z <= rect.x || rect.w <= rect.y) rect = vec4(0.0, 0.0, 1.0, 1.0);
+    vUv = mix(rect.xy, rect.zw, p);
     gl_Position = uMvp * vec4(p - 0.5, 0.0, 1.0);
 }
 )";
@@ -453,7 +456,7 @@ float sAimLength = 1.0f;
 // game each frame (see port_vr_pointer_reach).
 std::atomic<float> sReachWorld{0.0f};
 std::atomic<int64_t> sReachAt{0};
-GLint sQuadTex, sQuadMvp, sQuadOpaque, sQuadBrightness, sQuadAlpha;
+GLint sQuadTex, sQuadMvp, sQuadUvRect, sQuadOpaque, sQuadBrightness, sQuadAlpha;
 
 // Fade through black when the presentation changes (virtual screen <->
 // diorama) or the rig jumps, so the world never switches under the player.
@@ -528,6 +531,8 @@ bool sPassAvailable = false;     // the headset can show its passthrough
 float sPassAmount = 0.0f;        // how far the room is faded in, 0..1
 std::atomic<bool> sSpatialAudio{true};
 std::atomic<float> sSpatialAudioMinVolume{0.15f};
+std::atomic<bool> sVrHands{true};
+std::atomic<bool> sHandHud{true};
 std::atomic<bool> sPassthroughSky{false};
 std::atomic<float> sPassthroughSkyStrength{0.20f};
 std::atomic<bool> sPassthroughTint{true};  // tint the real room from the world's palette by default
@@ -620,6 +625,15 @@ xm::Vec3 sPauseHudRight{1, 0, 0}, sPauseHudUp{0, 1, 0}, sPauseHudNormal{0, 0, 1}
 xm::Quat sPauseHudOrientation{0, 0, 0, 1};
 bool sPausePoseActive = false;
 bool sPauseMenuWasOpen = false;
+
+struct HandPose {
+    bool valid = false;
+    xm::Vec3 position{0, 0, 0};
+    xm::Quat orientation{0, 0, 0, 1};
+    float grip = 0.0f;
+};
+std::mutex sHandPoseLock;
+HandPose sHandPose[2];
 
 xm::Vec3 hudCenter() { return sPausePoseActive ? sPauseHudCenter : kHudCenter; }
 xm::Quat hudOrientation() { return sPausePoseActive ? sPauseHudOrientation : xm::Quat{0, 0, 0, 1}; }
@@ -788,9 +802,10 @@ xm::Mat4 panelModel(xm::Vec3 center, float width, float aspect, xm::Quat orienta
     return m * s;
 }
 
-void drawQuad(GLuint texture, const xm::Mat4& mvp, bool opaque, float alpha) {
+void drawQuadUv(GLuint texture, const xm::Mat4& mvp, bool opaque, float alpha, float u0, float v0, float u1, float v1) {
     glUseProgram(sQuadProgram);
     glUniformMatrix4fv(sQuadMvp, 1, GL_FALSE, mvp.m);
+    glUniform4f(sQuadUvRect, u0, v0, u1, v1);
     glUniform1f(sQuadOpaque, opaque ? 1.0f : 0.0f);
     glUniform1f(sQuadBrightness, overlayBrightness());
     glUniform1f(sQuadAlpha, alpha);
@@ -809,7 +824,64 @@ void drawQuad(GLuint texture, const xm::Mat4& mvp, bool opaque, float alpha) {
     glDisable(GL_BLEND);
 }
 
+void drawQuad(GLuint texture, const xm::Mat4& mvp, bool opaque, float alpha) {
+    drawQuadUv(texture, mvp, opaque, alpha, 0.0f, 0.0f, 1.0f, 1.0f);
+}
+
 void drawPanel(const gpu::EfbTarget& tex, const xm::Mat4& mvp, bool opaque) { drawQuad(tex.color, mvp, opaque, 1.0f); }
+
+bool handHudGameplay() {
+    const uint32_t ui = PORT_GX_CAMERA_POINTER_UI | PORT_GX_CAMERA_TEXT_UI;
+    if (!sHandHud.load() || !sVrMode || vr::settingsShown() || sPausePoseActive || (gpu::renderer().camera().flags & ui)) return false;
+    std::lock_guard<std::mutex> lock(sHandPoseLock);
+    // Do not make half the counters disappear if one controller goes to
+    // sleep: the normal HUD returns until both hands are tracked again.
+    return sHandPose[0].valid && sHandPose[1].valid;
+}
+
+void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
+    if (!handHudGameplay() || !sHud.color) return;
+    HandPose hands[2];
+    {
+        std::lock_guard<std::mutex> lock(sHandPoseLock);
+        hands[0] = sHandPose[0];
+        hands[1] = sHandPose[1];
+    }
+    xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
+    constexpr float width = 0.17f;
+    constexpr float aspect = 800.0f / 405.0f;
+    for (int h = 0; h < 2; h++) {
+        if (!hands[h].valid) continue;
+        xm::Vec3 handRight = xm::rotate(hands[h].orientation, {1, 0, 0});
+        xm::Vec3 center = hands[h].position + handRight * (h == 0 ? -0.025f : 0.025f);
+        xm::Vec3 normal = head - center;
+        if (xm::length(normal) < 0.05f) continue;
+        normal = xm::normalize(normal);
+        xm::Vec3 up{0, 1, 0};
+        xm::Vec3 right = xm::cross(up, normal);
+        if (xm::length(right) < 0.01f) right = handRight - normal * xm::dot(handRight, normal);
+        if (xm::length(right) < 0.01f) continue;
+        right = xm::normalize(right);
+        up = xm::normalize(xm::cross(normal, right));
+        xm::Mat4 basis = xm::Mat4::identity();
+        const xm::Vec3 axes[3] = {right, up, normal};
+        for (int c = 0; c < 3; c++) {
+            basis.at(0, c) = axes[c].x;
+            basis.at(1, c) = axes[c].y;
+            basis.at(2, c) = axes[c].z;
+        }
+        xm::Quat orientation = xm::quatFromMatrix(basis);
+        float u0 = h == 0 ? 0.0f : 0.5f;
+        float u1 = h == 0 ? 0.5f : 1.0f;
+        // Keep only the four corners: counters at the top and the star-bit /
+        // contextual indicators at the bottom. The centre, where character
+        // dialogue is drawn, is never copied to the hands.
+        drawQuadUv(sHud.color, viewProj * panelModel(center + xm::Vec3{0, 0.145f, 0}, width, aspect, orientation), false, 1.0f, u0, 0.55f, u1,
+                   1.0f);
+        drawQuadUv(sHud.color, viewProj * panelModel(center + xm::Vec3{0, 0.050f, 0}, width, aspect, orientation), false, 1.0f, u0, 0.0f, u1,
+                   0.45f);
+    }
+}
 
 // Distance along the ray to the plane of a panel facing +Z (1 m if parallel
 // or behind).
@@ -1160,6 +1232,51 @@ extern "C" int port_vr_cull_view(float* cameraMtx, float* tanHalfX, float* tanHa
     return 1;
 }
 
+extern "C" int port_vr_hand_matrix(int hand, float* mtx, float* grip) {
+    if (hand < 0 || hand >= 2 || !mtx || !grip || !sVrHands.load() || !sDioramaShown.load() || !sRig.valid || sRigParams.scale <= 0.0f) {
+        return 0;
+    }
+    HandPose pose;
+    {
+        std::lock_guard<std::mutex> lock(sHandPoseLock);
+        pose = sHandPose[hand];
+    }
+    if (!pose.valid) return 0;
+
+    // The measured Galaxy mesh extends chiefly along model +Z. The user's
+    // calibration is a 90-degree yaw left on both hands; the right hand also
+    // rolls 180 degrees first. After those corrections +Z follows the aim
+    // direction, while the two mirrored meshes sit palm-to-palm correctly.
+    xm::Vec3 forwardStage = xm::rotate(pose.orientation, {0, 0, -1});
+    xm::Vec3 upStage = xm::rotate(pose.orientation, {0, 1, 0});
+    xm::Vec3 rightStage = xm::rotate(pose.orientation, {1, 0, 0});
+    xm::Vec3 backwardStage = forwardStage * -1.0f;
+    xm::Vec3 positionWorld = vr::stageToWorld(sRig, sRigParams, pose.position + backwardStage * 0.05f);
+    xm::Vec3 forwardWorld = vr::stageDirToWorld(sRig, forwardStage);
+    xm::Vec3 upWorld = vr::stageDirToWorld(sRig, upStage);
+    xm::Vec3 rightWorld = vr::stageDirToWorld(sRig, rightStage);
+    // Left: yaw -90, then Y +180 (clockwise as seen by the player). Right:
+    // roll 180, yaw -90, then Y -180 (counter-clockwise). At exactly 180
+    // degrees the two directions have the same mathematical endpoint; the
+    // final axes below express that endpoint without ambiguous Euler order.
+    xm::Vec3 modelX = hand == 0 ? rightWorld * -1.0f : rightWorld;
+    xm::Vec3 modelY = hand == 0 ? upWorld : upWorld * -1.0f;
+    xm::Vec3 modelZ = forwardWorld;
+    // The mesh measures 38.93 units from cuff to fingertips. 0.0053 m per
+    // unit makes it 20.6 cm overall and about 18.1 cm wrist-to-tip, matching
+    // an adult hand. It remains physically constant at every diorama zoom.
+    float scale = 0.0053f / sRigParams.scale;
+    const xm::Vec3 columns[3] = {modelX * scale, modelY * scale, modelZ * scale};
+    for (int r = 0; r < 3; r++) {
+        mtx[r * 4 + 0] = (&columns[0].x)[r];
+        mtx[r * 4 + 1] = (&columns[1].x)[r];
+        mtx[r * 4 + 2] = (&columns[2].x)[r];
+        mtx[r * 4 + 3] = (&positionWorld.x)[r];
+    }
+    *grip = pose.grip;
+    return 1;
+}
+
 extern "C" int port_vr_audio_listener(float* viewMtx, float* minVolume) {
     std::lock_guard<std::mutex> lock(sCullLock);
     if (!sCullValid || !sSpatialAudio.load()) return 0;
@@ -1297,6 +1414,8 @@ vr::Setting sSettings[] = {
     {"spatial_audio", 0.0f, 1.0f, 1.0f, [] { return sSpatialAudio.load() ? 1.0f : 0.0f; }, [](float x) { sSpatialAudio.store(x != 0.0f); }},
     {"spatial_audio_min_volume", 0.0f, 0.75f, 0.15f, [] { return sSpatialAudioMinVolume.load(); },
      [](float x) { sSpatialAudioMinVolume.store(x); }},
+    {"vr_hands", 0.0f, 1.0f, 1.0f, [] { return sVrHands.load() ? 1.0f : 0.0f; }, [](float x) { sVrHands.store(x != 0.0f); }},
+    {"hand_hud", 0.0f, 1.0f, 1.0f, [] { return sHandHud.load() ? 1.0f : 0.0f; }, [](float x) { sHandHud.store(x != 0.0f); }},
     {"passthrough_sky", 0.0f, 1.0f, 0.0f, [] { return sPassthroughSky.load() ? 1.0f : 0.0f; },
      [](float x) { sPassthroughSky.store(x != 0.0f); }},
     {"passthrough_sky_strength", 0.0f, 0.6f, 0.20f, [] { return sPassthroughSkyStrength.load(); },
@@ -1419,6 +1538,14 @@ float passthroughShown() { return sPassAmount; }
 bool passthroughAvailable() { return sPassAvailable; }
 void setPassthroughAvailable(bool available) { sPassAvailable = available; }
 bool tabletopActive() { return sVrMode && sPassthrough && sPassAvailable; }
+void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, float grip) {
+    if (hand < 0 || hand >= 2) return;
+    std::lock_guard<std::mutex> lock(sHandPoseLock);
+    sHandPose[hand].valid = valid;
+    sHandPose[hand].position = position;
+    sHandPose[hand].orientation = orientation;
+    sHandPose[hand].grip = grip;
+}
 void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]) {
     if (!tabletopActive()) mask = 0;
     if (mask != sTabletopGesture.mask) {
@@ -2060,6 +2187,7 @@ void init() {
     sQuadProgram = link(kQuadVs, kQuadFs);
     sQuadTex = glGetUniformLocation(sQuadProgram, "uTex");
     sQuadMvp = glGetUniformLocation(sQuadProgram, "uMvp");
+    sQuadUvRect = glGetUniformLocation(sQuadProgram, "uUvRect");
     sQuadOpaque = glGetUniformLocation(sQuadProgram, "uOpaque");
     sQuadBrightness = glGetUniformLocation(sQuadProgram, "uBrightness");
     sQuadAlpha = glGetUniformLocation(sQuadProgram, "uAlpha");
@@ -2530,9 +2658,10 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         glUniform4f(blit.wipeColor, lin((wipeRgb >> 16) & 255), lin((wipeRgb >> 8) & 255), lin(wipeRgb & 255), (float)used.width / (float)used.height);
         glBindVertexArray(sVao);
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        if (!sUiLayers) {
+        if (!sUiLayers && !handHudGameplay()) {
             drawPanel(sHud, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), false);
         }
+        drawHandHud(frame, viewProj);
     } else {
         if (r.hasFrame() && sStereoFrame) {
             // The eye's picture of the stereo pair.  The pair goes to the
@@ -2652,7 +2781,7 @@ void renderMotion(int eye, const FrameInfo& frame, GLuint motionTex, GLuint dept
         glStencilMask(0xFF);
         // The HUD panel, where it covers the view, stays in the room (unless
         // it is a compositor layer of its own).
-        if (!sUiLayers) {
+        if (!sUiLayers && !handHudGameplay()) {
             motionQuad(sHud.color, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), 0.3f, still,
                        0.5f);
         }
@@ -2848,7 +2977,7 @@ UiLayer uiLayer(int which) {
     if (which == kHudLayer) {
         // Only while it holds something: a layer costs the compositor its
         // area on every refresh, drawn or not.
-        l.visible = sUiLayers && sVrMode && sHudDraws > 0 && overlayBrightness() > 0.001f;
+        l.visible = sUiLayers && sVrMode && !handHudGameplay() && sHudDraws > 0 && overlayBrightness() > 0.001f;
         l.changed = sHudFresh;
         l.position = hudCenter();
         l.orientation = hudOrientation();
