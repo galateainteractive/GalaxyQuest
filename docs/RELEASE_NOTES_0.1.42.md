@@ -1,7 +1,8 @@
-# Super Mario Galaxy Diorama MR 0.1.42 test 37
+# Super Mario Galaxy Diorama MR v0.1.42
 
-This headset-tested release adds tracked Mario gloves and a compact hand HUD,
-and hardens recovery after recording a video with the Meta system recorder.
+This release adds tracked Mario gloves and a compact hand HUD, and hardens
+recovery after recording a video with the Meta system recorder. It was tested
+on Meta Quest 3S before publication.
 It keeps the separate Android package
 `com.galateainteractive.galaxyquest.tabletopmr`, so it can remain installed
 beside upstream GalaxyQuest.
