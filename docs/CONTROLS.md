@@ -323,8 +323,9 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   the tracked controller or hand poses at a fixed physical size.
 - **Hand HUD** (on by default): shows compact life, star-bit and contextual
   counters above both hands during gameplay. During real-time story scenes in
-  the diorama, it puts the whole HUD card on the left hand. Conversations,
-  pointer interfaces and menus keep the full HUD panel in front of the player;
+  the diorama, it puts the whole HUD card on the left hand and keeps it there
+  for four seconds after the scene hint ends. Conversations, pointer
+  interfaces and menus keep the full HUD panel in front of the player;
   pre-rendered movies remain on the virtual screen. In ordinary gameplay, if
   either hand is no longer tracked, the full HUD panel returns automatically.
 

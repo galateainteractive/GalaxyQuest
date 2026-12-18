@@ -525,6 +525,8 @@ std::atomic<float> sSmoothTurnPush{0.0f};
 // How far the view is pitched up, degrees, on the giant screen and in the
 // diorama (screen_tilt, diorama_tilt; xr_app.cpp tilts the app's space).
 float sScreenTilt = 0.0f, sDioramaTilt = 0.0f;
+float sHandHudNarrativeHold = 0.0f;  // let opening captions finish after the game's scripted-camera hint ends
+constexpr float kHandHudNarrativeTail = 4.0f;
 // The real room behind the diorama and the virtual screens: the eye images
 // are see-through where nothing is drawn, over the headset's passthrough
 // layer (xr_app.cpp).
@@ -846,7 +848,7 @@ bool handHudNarrative() {
     if (!handHudBaseAvailable()) return false;
     const uint32_t flags = gpu::renderer().camera().flags;
     // Keep actual conversations on the stable panel in front of the player.
-    if (!(flags & PORT_GX_CAMERA_SCRIPTED) || (flags & PORT_GX_CAMERA_TEXT_UI)) return false;
+    if ((flags & PORT_GX_CAMERA_TEXT_UI) || (!(flags & PORT_GX_CAMERA_SCRIPTED) && sHandHudNarrativeHold <= 0.0f)) return false;
     std::lock_guard<std::mutex> lock(sHandPoseLock);
     return sHandPose[0].valid;
 }
@@ -2288,8 +2290,17 @@ void beginFrame(const FrameInfo& frame) {
     gpu::Renderer& r = gpu::renderer();
     // Frames are prepared on the renderer's worker thread; this picks up the
     // newest finished one.
-    if (r.update()) {
+    bool newGameFrame = r.update();
+    if (newGameFrame) {
         sLastFrame = r.frameNumber();
+    }
+    if (newGameFrame && r.hasFrame()) {
+        uint32_t cameraFlags = r.camera().flags;
+        if (cameraFlags & PORT_GX_CAMERA_SCRIPTED) {
+            sHandHudNarrativeHold = kHandHudNarrativeTail;
+        } else if (cameraFlags & (PORT_GX_CAMERA_POINTER_UI | PORT_GX_CAMERA_TEXT_UI)) {
+            sHandHudNarrativeHold = 0.0f;
+        }
     }
     int recenterRequest = sRecenterDiorama.exchange(0);
     if (recenterRequest == kRecenterNewLevel || recenterRequest == kRecenterSameLevelWarp) {
@@ -2332,6 +2343,9 @@ void beginFrame(const FrameInfo& frame) {
     // ordinary gameplay HUD back at its established stage-space position.
     if (!pauseMenuOpen && !settingsShown()) sPausePoseActive = false;
     sPauseMenuWasOpen = pauseMenuOpen;
+    if (r.hasFrame() && !(r.camera().flags & PORT_GX_CAMERA_SCRIPTED) && sHandHudNarrativeHold > 0.0f) {
+        sHandHudNarrativeHold = fmaxf(0.0f, sHandHudNarrativeHold - dt);
+    }
     // The main switch controls the room around the diorama. A separate
     // screen-only exception can reveal it around virtual-screen scenes even
     // with that switch off; this does not change immersive diorama scenes.
