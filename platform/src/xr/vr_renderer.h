@@ -169,6 +169,9 @@ bool passthroughAvailable();
 void setPassthroughAvailable(bool available);
 // True while the transparent diorama is being shown over passthrough.
 bool tabletopActive();
+// In the moving diorama with passthrough off, the right grip may still drag
+// the model and the left grip may join it for two-hand manipulation.
+bool movingDioramaGripActive();
 // Grip manipulation in app/stage space. Mask bit 0/1 means the matching hand
 // is held. One hand drags; two hands resize and turn from their relative
 // positions. Controller wrist orientation is deliberately ignored.

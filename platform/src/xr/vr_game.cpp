@@ -1545,6 +1545,7 @@ float passthroughShown() { return sPassAmount; }
 bool passthroughAvailable() { return sPassAvailable; }
 void setPassthroughAvailable(bool available) { sPassAvailable = available; }
 bool tabletopActive() { return sVrMode && sPassthrough && sPassAvailable; }
+bool movingDioramaGripActive() { return sVrMode && !sPassthrough && !sRigParams.staticWorld; }
 void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, float grip) {
     if (hand < 0 || hand >= 2) return;
     std::lock_guard<std::mutex> lock(sHandPoseLock);
@@ -1554,7 +1555,7 @@ void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, 
     sHandPose[hand].grip = grip;
 }
 void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]) {
-    if (!tabletopActive()) mask = 0;
+    if (!tabletopActive() && !movingDioramaGripActive()) mask = 0;
     if (mask != sTabletopGesture.mask) {
         if (sTabletopGesture.mask && !mask) {
             float pivotErrorCm = -1.0f;

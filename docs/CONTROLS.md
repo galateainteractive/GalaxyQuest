@@ -202,6 +202,10 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   can run on a wall or underneath a planet while remaining upside down from
   the player's viewpoint. With both grips held, the model can be rotated
   freely in three dimensions around the stable grabbed pivot.
+- With **Passthrough off** and **Static diorama off**, the right grip drags
+  the moving diorama. Hold the right grip first, then add the left grip to
+  move, resize and turn it; the left grip alone keeps its camera-centre
+  function.
 - **Align static world** is a one-shot action that rotates the fixed model
   around Mario until he stands upright again. It does not disable Static
   Diorama.
