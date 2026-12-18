@@ -50,7 +50,8 @@ void init();
 //   cutaway           1 to see Mario through walls, 0 to turn it off (1)
 //   skip_hold         seconds A is held to skip a cutscene, 0 = never (1)
 //   left_handed_motion 1 to put Wii Remote pointing, tilt and shake on the
-//                     left hand (0); buttons and thumbsticks keep their sides
+//                     left hand, swap B/Z triggers and use X to confirm menus
+//                     (0); the sticks and other buttons keep their sides
 //   immersive_cutscenes 1 (default) to keep real-time demos and galaxy arrival
 //                     cameras in the diorama; menus and movies stay on the
 //                     virtual screen
@@ -311,9 +312,9 @@ void drawOverlayQuad(GLuint texture, const xm::Mat4& mvp, float alpha);
 // settingsInit: after the GL context exists; changes are saved to `iniPath`.
 void settingsInit(const char* iniPath);
 // Each input update, with the pointer's aim ray (stage space) and whether a
-// click button (A or the trigger) is held: returns the distance along the
-// ray to the panel while the ray is on it (the game then gets no pointer),
-// 0 otherwise.
+// click button (A, left-handed X, or the Wii Remote trigger) is held: returns
+// the distance along the ray to the panel while the ray is on it (the game
+// then gets no pointer), 0 otherwise.
 float settingsPointer(xm::Vec3 origin, xm::Vec3 dir, bool clickDown);
 // True while the panel keeps the click buttons from the game (a click made
 // on it).

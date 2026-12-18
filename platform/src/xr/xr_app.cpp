@@ -951,7 +951,8 @@ XrVector2f getVec2(App& a, XrAction act) {
 }
 
 void updateInput(App& a, XrTime time) {
-    const int remoteHand = vr::leftHandedMotion() ? 0 : 1;
+    const bool leftHanded = vr::leftHandedMotion();
+    const int remoteHand = leftHanded ? 0 : 1;
     XrActiveActionSet active{a.actionSet, XR_NULL_PATH};
     XrActionsSyncInfo sync{XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
@@ -1005,20 +1006,26 @@ void updateInput(App& a, XrTime time) {
         a.tabletopGrabbed[0] = a.tabletopGrabbed[1] = false;
     }
     vr::updateTabletopGesture(tabletopMask, tabletopHands);
-    // Button layout (see docs/CONTROLS.md):
-    //   A = jump, right trigger = shoot star bits (B), B, Y or controller shake = spin,
-    //   left trigger = crouch (Z), left grip = camera centre (C), menu = pause (+),
-    //   X = minus, right stick = D-pad, right stick click = first-person look (D-pad up).
-    if (getBool(a, a.aAction)) pad.buttons |= W_A;
-    if (getFloat(a, a.triggerAction, a.handPath[1]) > 0.5f) pad.buttons |= W_B;
-    if (getFloat(a, a.triggerAction, a.handPath[0]) > 0.5f) pad.buttons |= W_Z;
+    const bool gamePointerMenu = gpu::renderer().hasFrame() &&
+                                 (gpu::renderer().camera().flags & PORT_GX_CAMERA_POINTER_UI);
+    const bool leftConfirmContext = leftHanded &&
+                                    (gamePointerMenu || vr::settingsMenuOpen() || vr::setupActive());
+    // Default physical controls: A = jump, right trigger = B, left trigger = Z,
+    // left grip = C, Menu = +, X = -, right stick = D-pad. Left-handed controls
+    // swap the trigger roles and use X for A only while a pointer menu is active.
+    if (getBool(a, a.aAction) && !leftConfirmContext) pad.buttons |= W_A;
+    float leftTrigger = getFloat(a, a.triggerAction, a.handPath[0]);
+    float rightTrigger = getFloat(a, a.triggerAction, a.handPath[1]);
+    if ((leftHanded ? leftTrigger : rightTrigger) > 0.5f) pad.buttons |= W_B;
+    if ((leftHanded ? rightTrigger : leftTrigger) > 0.5f) pad.buttons |= W_Z;
     if (grip[0] > 0.6f && !(tabletopMask & 1u)) pad.buttons |= W_C;
     // Menu and X are + and -; a press of either also asks for the pause
     // menu (port_input_set), which the game opens at once or as soon as it
     // allows it: on the Wii + or - had to be held for 12 frames, with no A,
     // B or shake.
     if (getBool(a, a.menuAction)) pad.buttons |= W_PLUS;
-    if (getBool(a, a.xAction)) pad.buttons |= W_MINUS;
+    bool xDown = getBool(a, a.xAction);
+    if (xDown) pad.buttons |= leftConfirmContext ? W_A : W_MINUS;
     if (getBool(a, a.stickClickAction, a.handPath[1])) pad.buttons |= W_UP;
     // Right stick: the D-pad.  In the diorama left/right turn it in steps
     // round Mario (a snap turn behind a blink; its yaw no longer follows the
@@ -1154,7 +1161,7 @@ void updateInput(App& a, XrTime time) {
         pad.pointerValid = 0;
         pad.buttons = 0;
     }
-    // The settings panel takes clicks made with A or the trigger (B).
+    // The settings panel takes A, left-handed X or the Wii Remote trigger (B).
     float onPanel = vr::settingsPointer(aimFrom, aimDir, (pad.buttons & (W_A | W_B)) != 0);
     if (onPanel > 0.0f) {
         pad.pointerValid = 0;

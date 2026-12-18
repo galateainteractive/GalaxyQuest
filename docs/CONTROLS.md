@@ -24,6 +24,13 @@ controllers are mapped onto them like this. The mapping lives in
 
 Rumble is played on both controllers' haptics.
 
+The Motion settings' **Left-handed controls** option (off by default) moves
+Wii Remote pointing, tilt and shake to the left hand, swaps the triggers
+(left shoots star bits; right crouches/ground-pounds), and uses X to confirm
+pointer menus and the Diorama setup/settings panels. A remains jump and talk
+outside menus; X keeps its normal pause function outside a menu. The sticks,
+Menu button and other buttons stay on their usual controllers.
+
 ## Tilt
 
 Rolling the Star Ball and surfing on the Ray steer with the Wii Remote's
@@ -39,20 +46,19 @@ tilt. There, the right controller's orientation takes its place:
 Elsewhere, the game sees a Wii Remote held level and still, so aiming the
 laser never counts as a shake.
 
-The Motion settings' **Left-hand motion** option (off by default) swaps the
-Wii Remote motion role to the left controller: pointing, tilt and remote
-shake. The right controller then supplies Nunchuk shake. Buttons, triggers,
-thumbsticks and their game actions stay on their usual controllers.
+With **Left-handed controls** on, the left controller supplies the Wii
+Remote's pointing, tilt and remote shake; the right controller supplies
+Nunchuk shake.
 
 ## Pointing
 
-- **In gameplay (diorama):** a laser and reticle show where the right
-  controller aims; the game's own cursor is hidden. Star bits, Pull Stars
-  and enemies respond to the laser itself, near or far. The reticle swells
-  and the controller ticks when the laser touches one. The laser runs on to
-  the first surface in its way, or far past Mario into open space. Star
-  bits you shoot leave from the controller and fly along the laser to its
-  end.
+- **In gameplay (diorama):** a laser and reticle show where the Wii Remote
+  hand aims (right by default; left with **Left-handed controls**); the
+  game's own cursor is hidden. Star bits, Pull Stars and enemies respond to
+  the laser itself, near or far. The reticle swells and the controller ticks
+  when the laser touches one. The laser runs on to the first surface in its
+  way, or far past Mario into open space. Star bits you shoot leave from the
+  controller and fly along the laser to its end.
 - **On the giant screen:** the game's own star cursor shows where the
   controller points, as with a Wii Remote and a TV; no laser is drawn to
   it. The laser only shows while you point at the VR settings panel.
@@ -225,6 +231,11 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 - **Spatial game audio** (on by default) uses the headset as the listener, so
   Mario, enemies and world sounds come from their displayed positions. A quiet
   volume floor keeps distant Mario and gameplay sounds audible.
+- **Left-handed controls** (off by default) moves Wii Remote pointing, tilt
+  and remote shake to the left hand, swaps the triggers (left shoots star
+  bits; right crouches/ground-pounds), and uses X instead of A to confirm
+  pointer menus and the Diorama setup/settings panels. A remains jump and talk
+  in gameplay; X keeps its pause function outside menus.
 - **Follow smoothing** and **Turn smoothing**: how gently the world follows
   Mario and turns with his gravity (the seconds it takes to close half the
   gap; more is gentler), 0.12 s and 0.35 s by default.
@@ -385,6 +396,8 @@ immersive_cutscenes = 1
 # goes round Mario to the left); 0: the stick moves the camera the way it is
 # pushed, as the Wii's D-pad did
 invert_camera = 1
+# Left-handed controls: Wii Remote motion on the left, left trigger = B,
+# right trigger = Z, and X confirms menus (A remains gameplay jump/talk).
 left_handed_motion = 0
 # Speed needed to shake either controller to spin, relative to the original
 # 2.5 m/s (0.2 to 1.6; 1 = 100%, the default). Lower needs a gentler shake.

@@ -1,7 +1,7 @@
 // The VR settings panel: a small panel beside the game's pause menu, drawn by
-// the VR layer and worked with the pointer (aim the right controller, press
-// A or the trigger).  It holds the settings of petari_vr.ini, plus a level
-// selector, on five tabs:
+// the VR layer and worked with the pointer (aim the Wii Remote hand, press A,
+// left-handed X, or the Wii Remote trigger). It holds the settings of
+// petari_vr.ini, plus a level selector, on five tabs:
 // the giant screen (its distance and tilt, the room around it, its
 // stereoscopic 3D), the diorama (where Mario stands, the view's tilt, how
 // the world follows him), the picture
@@ -261,7 +261,7 @@ const Item kDioramaItems[] = {
 };
 const Item kMotionItems[] = {
     {"spatial_audio", "Spatial game audio", "Mario and world sounds follow the headset", kSwitch},
-    {"left_handed_motion", "Left-hand motion", "Use left hand for Wii Remote motion", kSwitch},
+    {"left_handed_motion", "Left-handed controls", "Left trigger shoots; X confirms menus", kSwitch},
     {"follow_smoothing", "Follow smoothing", "How gently the world follows Mario", kStepper, 0.0f, 0.5f, 0.02f, "%.2f s"},
     {"turn_smoothing", "Turn smoothing", "How gently it turns with gravity", kStepper, 0.0f, 1.5f, 0.05f, "%.2f s"},
     {"vignette", "Turn vignette", "Darker edges while the world turns", kStepper, 0.0f, 1.0f, 0.1f, "%.1f"},
@@ -889,8 +889,8 @@ float settingsPointer(xm::Vec3 origin, xm::Vec3 dir, bool clickDown) {
         sPointerOnPanel = onPanel;
         port_log("vr settings: pointer %s the panel", onPanel ? "on" : "off");
     }
-    // A click (A or the trigger) made on the panel belongs to it until
-    // released; one that started elsewhere stays the game's.
+    // A click (A, left-handed X, or the Wii Remote trigger) made on the panel
+    // belongs to it until released; one that started elsewhere stays the game's.
     if (clickDown && !sClickDown && hitT > 0.0f) {
         char what[96];
         describe(over, what, sizeof(what));
