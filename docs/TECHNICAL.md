@@ -22,6 +22,10 @@ Technical notes for people working on the port. For playing, see the
   where it is unless the right stick turns it in 45 degree steps behind a
   short blink. Ordinary jumps do not move the world; it follows once Mario is
   0.7 m above where he left the ground.
+- `keep_diorama_view` (off by default) keeps the live anchor, scale and view
+  orientation across new levels. The new Mario becomes the rig pivot, with the
+  orientation carried to his gravity in moving mode. Manual recenter and
+  same-level warp recenter keep their existing widest-view behavior.
 - A galaxy's opening shots, Mario's flight into it and real-time scripted
   demos play in the diorama by default. The `immersive_cutscenes` setting
   asks the game to mark those 3D cameras for
@@ -310,11 +314,13 @@ In the diorama:
   Resolution) on the layer: the compositor scales it to the display once,
   instead of after a bilinear pass in the app. The virtual screen still
   fills the whole image.
-- Passthrough around the giant screen (`passthrough`, off by default):
+- Passthrough behind the diorama and virtual screens (`passthrough`, on by
+  default), with `passthrough_screen` (on by default) retaining the room only
+  around virtual-screen presentations when the main switch is off:
   Meta's `XR_FB_passthrough` (the manifest declares
   `com.oculus.feature.PASSTHROUGH`, without which the runtime does not list
   the extension). The feature and one reconstruction layer are made the
-  first time the setting asks for them, and paused while it does not. While
+  first time either setting needs them, and paused while neither does. While
   they run, the frame's first layer is the passthrough layer, and the eye
   layer goes out with `XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT`:
   around the screen the eye images are cleared to transparent black instead

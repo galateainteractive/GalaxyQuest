@@ -84,6 +84,13 @@ bool setting(const char* key) {
 bool giantOn() { return setting("giant_screen"); }
 bool stereoOn() { return setting("stereo_screen"); }
 bool passthroughUsable() { return vr::passthroughAvailable(); }
+void hintScreenRoom(char* out, size_t size) {
+    if (!vr::passthroughAvailable()) {
+        snprintf(out, size, "Not available on this headset");
+    } else {
+        snprintf(out, size, "Room around virtual screens when passthrough is off");
+    }
+}
 bool sharpenOn() { return setting("sharpening"); }
 bool smoothTurnOn() { return setting("smooth_turn"); }
 bool snapTurnOn() { return !setting("smooth_turn"); }
@@ -232,6 +239,7 @@ const Item kScreenItems[] = {
     {"screen_distance", "Screen distance", "How far away the giant screen is", kSlider, 2.5f, 10.0f, 0.5f, "%.1f m", giantOn},
     {"screen_tilt", "View tilt", nullptr, kStepper, -20.0f, 90.0f, 5.0f, nullptr, giantOn, hintScreenTilt, nullptr, tiltText},
     {"passthrough", "Passthrough", nullptr, kSwitch, 0, 0, 0, nullptr, passthroughUsable, hintPassthrough},
+    {"passthrough_screen", "Room around screens", nullptr, kSwitch, 0, 0, 0, nullptr, passthroughUsable, hintScreenRoom},
     {"stereo_screen", "Stereoscopic 3D", nullptr, kSwitch, 0, 0, 0, nullptr, nullptr, hintStereo},
     {"stereo_depth", "3D depth", "More brings the world out of the screen", kStepper, 0.25f, 3.0f, 0.25f, "%.2f", stereoOn},
     {"stereo_far", "3D far depth", "How far behind the screen the sky is", kStepper, 0.5f, 1.0f, 0.05f, "%.2f", stereoOn},
@@ -244,9 +252,8 @@ const Item kDioramaItems[] = {
     {"diorama_scale", "World size", "0.1 is tiny; 1.0 is the usual size", kStepper, 0.1f, 3.0f, 0.1f, "%.1f"},
     {"passthrough_sky", "Sky background", "Show this world's real sky behind the diorama", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
     {"passthrough_tint", "Room color tint", "Keep the real room; borrow this world's sky color", kSwitch, 0, 0, 0, nullptr, passthroughUsable},
-    {"particle_quality", "Effect quality", "3D smoke, trails, sparks and explosions", kStepper, 0.0f, 2.0f, 1.0f, nullptr, nullptr, nullptr,
-     nullptr, particleQualityText},
     {"static_diorama", "Static diorama", "Fixed world; two grips can turn it in 3D", kSwitch},
+    {"keep_diorama_view", "Keep view on new level", "Preserve the current position, size and angle", kSwitch},
     {"diorama_align_mario", "Align static world", "Turn around Mario until he stands upright", kAction, 0, 0, 0, nullptr, staticDioramaOn, nullptr,
      nullptr, alignMarioText, alignMarioGet, alignMarioSet},
     {"diorama_recenter", "Recenter diorama", "Mario in front at the widest view", kAction, 0, 0, 0, nullptr, nullptr, nullptr, nullptr,
@@ -269,6 +276,8 @@ const Item kPictureItems[] = {
     {"resolution", "Highest resolution", "Used while the GPU has time to spare", kStepper, 0.5f, 2.0f, 0.05f, "%.2f"},
     {"view_margin", "Wider view", "Diorama: no black edge on head turns", kStepper, 0.0f, 0.2f, 0.05f, nullptr, nullptr, nullptr, nullptr,
      marginText},
+    {"particle_quality", "Effect quality", "3D smoke, trails, sparks and explosions", kStepper, 0.0f, 2.0f, 1.0f, nullptr, nullptr, nullptr,
+     nullptr, particleQualityText},
     {"refresh_rate", "Refresh rate", "120 fits the game's 60 frames a second", kStepper, 0, 0, 0, "%.0f Hz", nullptr, nullptr, refreshOptions},
     {"high_clocks", "High clocks", "Faster CPU and GPU; from the next start", kSwitch},
 };

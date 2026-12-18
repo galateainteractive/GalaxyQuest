@@ -148,6 +148,11 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   flights, galaxy intros, cutscenes and menus.
   The headset draws the room on every refresh, which takes some of the
   GPU's time.
+- **Room around screens** (on by default) keeps the room visible around
+  virtual-screen scenes when **Passthrough** is off. It uses the game's
+  presentation state, so it applies to scenes shown on the virtual screen
+  and does not alter immersive diorama scenes. The game picture on the screen
+  remains unchanged.
 - **Stereoscopic 3D** (on by default) shows real-time 3D game scenes on the
   screen in 3D: the game is drawn once for each eye, from its own camera moved a
   little to either side. The sky and distant scenery lie far behind the
@@ -191,27 +196,24 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   colours it from the current world's broad palette. A blue-sky galaxy,
   lava world and green planet therefore give the physical room different
   moods without replacing it with the game's background.
-- **Effect quality** controls newly emitted 3D smoke, trails, sparks and
-  explosions. **Original** keeps every particle. **Adaptive** moves between
-  100%, 75% and 50% emission after sustained GPU pressure, then restores it
-  gradually when there is headroom. **Reduced** keeps emission at 50% for a
-  direct comparison. Existing particles, the HUD, objects, collisions and
-  gameplay are never removed. Adaptive is the default.
 - **Static diorama** (on by default) keeps the miniature fixed in physical
   space instead of following Mario or rotating with planetary gravity. Mario
   can run on a wall or underneath a planet while remaining upside down from
   the player's viewpoint. With both grips held, the model can be rotated
   freely in three dimensions around the stable grabbed pivot.
-- With **Passthrough off** and **Static diorama off**, the right grip drags
-  the moving diorama. Hold the right grip first, then add the left grip to
-  move, resize and turn it; the left grip alone keeps its camera-centre
-  function.
+- With **Passthrough off**, either grip can drag the diorama, whether
+  **Static diorama** is on or off. Hold both grips to move, resize and turn it,
+  just as with passthrough on.
 - **Align static world** is a one-shot action that rotates the fixed model
   around Mario until he stands upright again. It does not disable Static
   Diorama.
 - **Recenter diorama** puts Mario in front of the current headset position at
   the widest zoom. Large pipe and zone warps request the same recenter
   automatically.
+- **Keep view on new level** (off by default) preserves the current diorama
+  position, size and angle when a new level loads, while moving the pivot to
+  the new Mario. The **Recenter diorama** action still returns to the saved
+  distance and widest zoom.
 
 **Motion**
 
@@ -231,6 +233,12 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 
 **Picture**
 
+- **Effect quality** controls newly emitted 3D smoke, trails, sparks and
+  explosions. **Original** keeps every particle. **Adaptive** moves between
+  100%, 75% and 50% emission after sustained GPU pressure, then restores it
+  gradually when there is headroom. **Reduced** keeps emission at 50% for a
+  direct comparison. Existing particles, the HUD, objects, collisions and
+  gameplay are never removed. Adaptive is the default.
 - **Smooth motion** turns SpaceWarp on or off (on by default): with it the
   headset makes the in-between frames from the game's motion, so grass,
   flowers and the ground stay sharp while the view follows Mario; off,
@@ -424,12 +432,17 @@ screen_distance = 4.5
 # straight ahead instead of down, reclined or lying down.
 screen_tilt = 0
 diorama_tilt = 0
-# 1 (the Diorama MR default) shows your room behind the transparent diorama
-# and around virtual screens; 0 uses the virtual background or dark.
+# Main room visibility behind the diorama and around virtual screens.
 passthrough = 1
+# When on, keep the room around virtual-screen scenes even if passthrough is
+# off for the diorama (default: on).
+passthrough_screen = 1
 # Keep the model fixed while Mario moves around planetary gravity. Two grips
 # can then rotate it freely in three dimensions. 1 is the default.
 static_diorama = 1
+# Keep the current physical placement, world size and angle when loading a
+# different level; 0 keeps the usual automatic recenter (default).
+keep_diorama_view = 0
 # Position Mario and world sounds relative to the headset. The minimum volume
 # keeps important distant sounds audible (0 to 0.75).
 spatial_audio = 1

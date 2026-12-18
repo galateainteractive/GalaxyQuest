@@ -489,6 +489,7 @@ vr::RigParams sRigParams;
 // placement separately so RECENTER can return to it.
 float sDioramaHomeHeight = 0.8f;
 float sDioramaHomeDistance = 1.2f;
+bool sKeepDioramaViewOnNewLevel = false;
 // PETARI_CUTTEST: a much wider cutaway, to see it in captures.
 bool sCutawayTest = false;
 // Comfort settings (see vr::loadSettings).
@@ -528,6 +529,7 @@ float sScreenTilt = 0.0f, sDioramaTilt = 0.0f;
 // are see-through where nothing is drawn, over the headset's passthrough
 // layer (xr_app.cpp).
 bool sPassthrough = true;        // tabletop fork: the room is on by default
+bool sPassthroughScreen = true;  // keep the room around virtual-screen scenes when the main switch is off
 bool sPassAvailable = false;     // the headset can show its passthrough
 float sPassAmount = 0.0f;        // how far the room is faded in, 0..1
 std::atomic<bool> sSpatialAudio{true};
@@ -587,6 +589,9 @@ xm::Vec3 sTabletopPlayerWorld{0, 0, 0};
 std::atomic<int> sRecenterDiorama{0};
 std::atomic<bool> sAlignMarioDiorama{false};
 uint64_t sRecenterAfterFrame = 0;
+bool sRecenterIsNewLevel = false;
+bool sHasDioramaPose = false;
+enum RecenterRequest : int { kRecenterManual = 1, kRecenterNewLevel = 2, kRecenterSameLevelWarp = 3 };
 
 xm::Quat multiply(xm::Quat a, xm::Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
@@ -1093,7 +1098,7 @@ void publishCullView(const vr::FrameInfo& frame, const gpu::CameraInfo& cam) {
             // a new GameScene. Treat a jump as a new tabletop placement so
             // the fixed model never leaves him kilometres away in game space.
             if (hadStaticPlayer && xm::length(sTabletopPlayerWorld - lastStaticPlayer) > sRigParams.snapDistance) {
-                sRecenterDiorama.store(2);
+                sRecenterDiorama.store(kRecenterSameLevelWarp);
                 port_log("tabletop: static Mario warped; automatic recenter requested");
             }
             lastStaticPlayer = sTabletopPlayerWorld;
@@ -1186,7 +1191,7 @@ extern "C" float port_vr_particle_emission_scale(void) {
     if (quality == 2) return 0.5f;
     return sParticleEmissionScale.load();
 }
-extern "C" void port_vr_diorama_new_level(void) { sRecenterDiorama.store(2); }
+extern "C" void port_vr_diorama_new_level(void) { sRecenterDiorama.store(kRecenterNewLevel); }
 
 namespace {
 std::atomic<const void*> sTransitHost{nullptr};
@@ -1382,6 +1387,7 @@ vr::Setting sSettings[] = {
          sDioramaHomeDistance = x;
          sRigParams.anchor.z = -x;
      }},
+    {"keep_diorama_view", 0.0f, 1.0f, 0.0f, FLAG(sKeepDioramaViewOnNewLevel)},
     {"follow_smoothing", 0.0f, 10.0f, 0.0f, NUMBER(sRigParams.posHalfLife)},
     {"turn_smoothing", 0.0f, 10.0f, 0.0f, NUMBER(sRigParams.rotHalfLife)},
     {"vignette", 0.0f, 1.0f, 0.0f, NUMBER(sVignetteStrength)},
@@ -1418,6 +1424,7 @@ vr::Setting sSettings[] = {
     {"screen_distance", 1.0f, 20.0f, 0.0f, NUMBER(sScreenDistance)},
     {"screen_tilt", -45.0f, 90.0f, 0.0f, NUMBER(sScreenTilt)},
     {"passthrough", 0.0f, 1.0f, 0.0f, FLAG(sPassthrough)},
+    {"passthrough_screen", 0.0f, 1.0f, 1.0f, FLAG(sPassthroughScreen)},
     {"spatial_audio", 0.0f, 1.0f, 1.0f, [] { return sSpatialAudio.load() ? 1.0f : 0.0f; }, [](float x) { sSpatialAudio.store(x != 0.0f); }},
     {"spatial_audio_min_volume", 0.0f, 0.75f, 0.15f, [] { return sSpatialAudioMinVolume.load(); },
      [](float x) { sSpatialAudioMinVolume.store(x); }},
@@ -1535,7 +1542,7 @@ int refreshRates(float* rates, int max) {
 bool invertCamera() { return sInvertCamera; }
 void recenterDiorama() {
     port_log("tabletop: RECENTER requested");
-    sRecenterDiorama.store(1);
+    sRecenterDiorama.store(kRecenterManual);
 }
 void alignMarioDiorama() { sAlignMarioDiorama.store(true); }
 float spinShakeSpeed() { return 2.5f * sSpinShakeStrength; }
@@ -1545,7 +1552,7 @@ float passthroughShown() { return sPassAmount; }
 bool passthroughAvailable() { return sPassAvailable; }
 void setPassthroughAvailable(bool available) { sPassAvailable = available; }
 bool tabletopActive() { return sVrMode && sPassthrough && sPassAvailable; }
-bool movingDioramaGripActive() { return sVrMode && !sPassthrough && !sRigParams.staticWorld; }
+bool passthroughOffDioramaGripActive() { return sVrMode && !sPassthrough; }
 void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, float grip) {
     if (hand < 0 || hand >= 2) return;
     std::lock_guard<std::mutex> lock(sHandPoseLock);
@@ -1555,7 +1562,7 @@ void setHandPose(int hand, bool valid, xm::Vec3 position, xm::Quat orientation, 
     sHandPose[hand].grip = grip;
 }
 void updateTabletopGesture(uint32_t mask, const xm::Vec3 hands[2]) {
-    if (!tabletopActive() && !movingDioramaGripActive()) mask = 0;
+    if (!tabletopActive() && !passthroughOffDioramaGripActive()) mask = 0;
     if (mask != sTabletopGesture.mask) {
         if (sTabletopGesture.mask && !mask) {
             float pivotErrorCm = -1.0f;
@@ -2257,13 +2264,15 @@ void beginFrame(const FrameInfo& frame) {
         sLastFrame = r.frameNumber();
     }
     int recenterRequest = sRecenterDiorama.exchange(0);
-    if (recenterRequest == 2) {
+    if (recenterRequest == kRecenterNewLevel || recenterRequest == kRecenterSameLevelWarp) {
         // GameScene::start can run while the renderer still presents the
-        // previous level. Wait for its next recorded frame before latching
-        // the static world pose.
+        // previous level. Wait for the next scene's recorded frame before
+        // applying its selected framing behavior.
         sRecenterAfterFrame = sLastFrame + 1;
-    } else if (recenterRequest == 1) {
+        sRecenterIsNewLevel = recenterRequest == kRecenterNewLevel;
+    } else if (recenterRequest == kRecenterManual) {
         sRecenterAfterFrame = sLastFrame ? sLastFrame : 1;
+        sRecenterIsNewLevel = false;
     }
     bool recenterNow = sRecenterAfterFrame && sLastFrame >= sRecenterAfterFrame;
     sUploadNs = port_host_time_ns() - frameStartNs;
@@ -2295,9 +2304,11 @@ void beginFrame(const FrameInfo& frame) {
     // ordinary gameplay HUD back at its established stage-space position.
     if (!pauseMenuOpen && !settingsShown()) sPausePoseActive = false;
     sPauseMenuWasOpen = pauseMenuOpen;
-    // Passthrough stays behind both the virtual screens and the transparent
-    // tabletop diorama.
-    float room = sPassthrough && sPassAvailable ? 1.0f : 0.0f;
+    // The main switch controls the room around the diorama. A separate
+    // screen-only exception can reveal it around virtual-screen scenes even
+    // with that switch off; this does not change immersive diorama scenes.
+    bool screenRoom = sPassthroughScreen && !sVrMode;
+    float room = (sPassthrough || screenRoom) && sPassAvailable ? 1.0f : 0.0f;
     sPassAmount = room > sPassAmount ? fminf(room, sPassAmount + dt / 0.3f) : fmaxf(room, sPassAmount - dt / 0.3f);
     if (sVrMode) {
         xm::Quat handRotation{0, 0, 0, 1};
@@ -2316,21 +2327,55 @@ void beginFrame(const FrameInfo& frame) {
         const gpu::CameraInfo& camera = r.camera();
         bool hasMario = (camera.flags & PORT_GX_CAMERA_PLAYER) != 0;
         bool applyRecenter = recenterNow && hasMario;
+        bool keepLevelView = applyRecenter && sRecenterIsNewLevel && sKeepDioramaViewOnNewLevel && sHasDioramaPose;
         gpu::CameraInfo recenterCamera;
         const gpu::CameraInfo* rigCamera = &camera;
         if (applyRecenter) {
-            // Place the miniature from the player's current room position,
-            // not from the session origin. This remains correct after the
-            // player has walked elsewhere since starting the app.
-            xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
-            xm::Vec3 forward = xm::rotate(frame.eyes[0].orientation, {0, 0, -1}) + xm::rotate(frame.eyes[1].orientation, {0, 0, -1});
-            forward.y = 0.0f;
-            if (xm::length(forward) < 0.05f) forward = {0, 0, -1};
-            forward = xm::normalize(forward);
-            sRigParams.anchor = head + forward * sDioramaHomeDistance - xm::Vec3{0, 1, 0} * sDioramaHomeHeight;
-            sRigParams.scale = 0.1f / 500.0f;
-            sRig.valid = false;
+            if (keepLevelView) {
+                // Keep the live room-space pose, size and heading, but give
+                // the new level a fresh Mario pivot. In moving mode, carry
+                // the heading with Mario's new gravity so he stays upright.
+                xm::Vec3 mario{camera.player[0], camera.player[1], camera.player[2]};
+                if (!sRigParams.staticWorld) {
+                    xm::Vec3 nextUp{camera.playerUp[0], camera.playerUp[1], camera.playerUp[2]};
+                    if (xm::length(nextUp) > 0.5f) {
+                        nextUp = xm::normalize(nextUp);
+                        xm::Vec3 nextForward = xm::rotate(rotationBetween(sRig.up, nextUp), sRig.forward);
+                        nextForward = nextForward - nextUp * xm::dot(nextForward, nextUp);
+                        if (xm::length(nextForward) < 1e-3f) {
+                            nextForward = {-camera.view[8], -camera.view[9], -camera.view[10]};
+                            nextForward = nextForward - nextUp * xm::dot(nextForward, nextUp);
+                        }
+                        if (xm::length(nextForward) > 1e-3f) sRig.forward = xm::normalize(nextForward);
+                        sRig.up = nextUp;
+                        sRig.recentUp = nextUp;
+                    }
+                }
+                sRig.pivot = mario;
+                sRig.lastPlayer = mario;
+                sRig.centred = true;
+                sRig.lift = 0.0f;
+                sRig.pendingTurn = sRig.turnBy = 0.0f;
+                sRig.turnRate = 0.0f;
+                sRig.snapped = false;
+                if (sRigParams.staticWorld) sRig.recentUp = sRig.up;
+                sRig.valid = true;
+                port_log("tabletop: kept framing on new level, size %.2fx", sRigParams.scale * 500.0f);
+            } else {
+                // Place the miniature from the player's current room position,
+                // not from the session origin. This remains correct after the
+                // player has walked elsewhere since starting the app.
+                xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
+                xm::Vec3 forward = xm::rotate(frame.eyes[0].orientation, {0, 0, -1}) + xm::rotate(frame.eyes[1].orientation, {0, 0, -1});
+                forward.y = 0.0f;
+                if (xm::length(forward) < 0.05f) forward = {0, 0, -1};
+                forward = xm::normalize(forward);
+                sRigParams.anchor = head + forward * sDioramaHomeDistance - xm::Vec3{0, 1, 0} * sDioramaHomeHeight;
+                sRigParams.scale = 0.1f / 500.0f;
+                sRig.valid = false;
+            }
             sRecenterAfterFrame = 0;
+            sRecenterIsNewLevel = false;
 
             // A pipe/zone transition can leave the game camera framing an
             // event target even while Mario is valid. For this rig update,
@@ -2382,6 +2427,7 @@ void beginFrame(const FrameInfo& frame) {
             sRig.turnBy += sSmoothTurnPush.load() * sSmoothTurnSpeed * 0.017453293f * dt;
         }
         sStageFromView = updateRig(sRig, sRigParams, *rigCamera, dt);
+        if (sRig.valid) sHasDioramaPose = true;
         if (applyRecenter) {
             xm::Vec3 mario{camera.player[0], camera.player[1], camera.player[2]};
             xm::Vec3 placed = worldToStage(sRig, sRigParams, mario);

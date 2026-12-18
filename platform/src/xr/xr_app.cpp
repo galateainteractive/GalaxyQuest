@@ -988,8 +988,8 @@ void updateInput(App& a, XrTime time) {
     xm::Vec3 tabletopHands[2]{};
     uint32_t tabletopMask = 0;
     bool tabletopGrips = vr::tabletopActive();
-    bool movingDioramaGrips = vr::movingDioramaGripActive();
-    if (tabletopGrips || movingDioramaGrips) {
+    bool passthroughOffDioramaGrips = vr::passthroughOffDioramaGripActive();
+    if (tabletopGrips || passthroughOffDioramaGrips) {
         constexpr XrSpaceLocationFlags positionValid = XR_SPACE_LOCATION_POSITION_VALID_BIT;
         for (int h = 0; h < 2; h++) {
             a.tabletopGrabbed[h] = a.tabletopGrabbed[h] ? grip[h] > 0.55f : grip[h] > 0.75f;
@@ -999,13 +999,6 @@ void updateInput(App& a, XrTime time) {
                 tabletopHands[h] = {hand.pose.position.x, hand.pose.position.y, hand.pose.position.z};
                 tabletopMask |= 1u << h;
             }
-        }
-        if (movingDioramaGrips && !tabletopGrips) {
-            // In the classic moving diorama, keep the left grip's existing C
-            // camera-centre mapping when used alone. Start manipulation with
-            // the otherwise-unused right grip, then add the left for two-hand
-            // resize and turn.
-            if (!(tabletopMask & 2u)) tabletopMask = 0;
         }
     } else {
         a.tabletopGrabbed[0] = a.tabletopGrabbed[1] = false;

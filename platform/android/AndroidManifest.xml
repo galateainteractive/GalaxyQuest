@@ -18,7 +18,7 @@
     <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
     <uses-feature android:name="oculus.software.handtracking" android:required="false" />
 
-    <!-- The passthrough setting (the room around the giant screen): the
+    <!-- Passthrough behind the diorama and around virtual screens: the
          runtime offers XR_FB_passthrough only to apps that declare this; see
          documentation/native/android/mobile-passthrough.md (2026-10-02).
          Not required: the game plays without it. -->

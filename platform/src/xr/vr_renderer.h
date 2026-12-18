@@ -42,6 +42,8 @@ void init();
 //   diorama_scale     size of the world, 1 = default (1/500 of the game's)
 //   diorama_height    Mario's height below the eyes, metres (default 0.8)
 //   diorama_distance  Mario's distance in front, metres (default 1.2)
+//   keep_diorama_view 1 to keep the diorama's position, size and angle on
+//                     level changes (0, default); Recenter remains explicit
 //   follow_smoothing  half-life of the world following Mario, s (0.12)
 //   turn_smoothing    half-life of the world turning with the camera, s (0.35)
 //   vignette          strength of the vignette while turning, 0..1 (1)
@@ -110,6 +112,8 @@ void init();
 //                     as the Wii's D-pad did
 //   passthrough       1 (default in the tabletop fork) to see the headset's
 //                     passthrough behind the diorama and virtual screens
+//   passthrough_screen 1 (default) to keep passthrough around virtual-screen
+//                     scenes when passthrough is otherwise off
 //   language          the game's language by name (english, french, german,
 //                     spanish, italian; japanese, korean), among those the
 //                     disc has: read when the game starts
@@ -169,9 +173,9 @@ bool passthroughAvailable();
 void setPassthroughAvailable(bool available);
 // True while the transparent diorama is being shown over passthrough.
 bool tabletopActive();
-// In the moving diorama with passthrough off, the right grip may still drag
-// the model and the left grip may join it for two-hand manipulation.
-bool movingDioramaGripActive();
+// With passthrough off, grips can manipulate the diorama in either static or
+// moving mode. Both hands are available, as when passthrough is on.
+bool passthroughOffDioramaGripActive();
 // Grip manipulation in app/stage space. Mask bit 0/1 means the matching hand
 // is held. One hand drags; two hands resize and turn from their relative
 // positions. Controller wrist orientation is deliberately ignored.
