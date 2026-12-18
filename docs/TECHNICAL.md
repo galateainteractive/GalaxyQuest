@@ -22,8 +22,13 @@ Technical notes for people working on the port. For playing, see the
   where it is unless the right stick turns it in 45 degree steps behind a
   short blink. Ordinary jumps do not move the world; it follows once Mario is
   0.7 m above where he left the ground.
-- A galaxy's opening shots and Mario's flight into it play on the virtual
-  screen, like cutscenes (in the diorama they flew the world around you).
+- A galaxy's opening shots, Mario's flight into it and real-time scripted
+  demos normally play on the virtual screen. The experimental
+  `immersive_cutscenes` setting asks the game to mark those 3D cameras for
+  the diorama, while file selection, dome menus, first-person views and
+  pre-rendered movies retain their screen presentation. This uses the same
+  existing rig, so Static Diorama keeps its latched pose and the moving
+  diorama follows its usual camera/player rules.
 - The giant screen (a switch on the VR settings panel, `giant_screen`)
   plays the whole game on a 16:9 virtual screen from the game's own camera
   instead of the diorama (off by default in Diorama MR): 5.33 m wide,

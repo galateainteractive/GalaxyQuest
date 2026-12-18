@@ -301,6 +301,12 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   immediately to both controllers; B and Y still spin as usual.
 - **Hold A to skip**: how long to hold A to skip a cutscene or a dialogue,
   1 s by default; at 0 ("Off") nothing is skipped.
+- **Immersive cutscenes** (experimental, off by default): keeps real-time
+  scripted scenes and the galaxy opening/fly-in in the diorama instead of
+  switching to the virtual screen. It works with both Static Diorama on and
+  off. The file select, observatory dome selector, first-person camera and
+  pre-rendered movies remain on the virtual screen. Dialogue, HUD and the
+  game's scripted actions keep their normal behavior.
 - **Mario gloves** (on by default): places the game's own glove models over
   the tracked controller or hand poses at a fixed physical size.
 - **Hand HUD** (on by default): shows compact life, star-bit and contextual
@@ -352,6 +358,9 @@ vignette = 1
 cutaway = 1
 # Seconds to hold A to skip a cutscene (0 = never skip)
 skip_hold = 1
+# Experimental: keep real-time scripted scenes and galaxy arrival cameras
+# in the diorama; menus and pre-rendered movies remain on the virtual screen.
+immersive_cutscenes = 0
 # 1: pushing the right stick right turns the view to the right (the camera
 # goes round Mario to the left); 0: the stick moves the camera the way it is
 # pushed, as the Wii's D-pad did

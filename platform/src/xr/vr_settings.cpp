@@ -7,7 +7,8 @@
 // the world follows him), the picture
 // (SpaceWarp, Super Resolution, sharpening, the render resolution, the
 // display's refresh rate) and the game (its language, the camera's turns,
-// spinning with a shake, skipping cutscenes).  A change applies at once
+// spinning with a shake, skipping cutscenes and optionally keeping scripted
+// 3D scenes in the diorama).  A change applies at once
 // (the paused scene behind the menu moves), except the two that are read at
 // the start (the language, the clock levels), and the settings file is
 // updated when the menu closes:
@@ -87,6 +88,7 @@ bool sharpenOn() { return setting("sharpening"); }
 bool smoothTurnOn() { return setting("smooth_turn"); }
 bool snapTurnOn() { return !setting("smooth_turn"); }
 bool staticDioramaOn() { return setting("static_diorama"); }
+bool dioramaOn() { return !giantOn(); }
 bool severalLanguages() { return port_language_count() > 1; }
 
 void hintScreenOnly(char* out, size_t size, const char* hint) { snprintf(out, size, "%s", giantOn() ? hint : "Only on the giant screen"); }
@@ -280,6 +282,7 @@ const Item kGameItems[] = {
     {"spin_shake_strength", "Spin shake strength", "Lower needs a gentler shake", kSlider, 0.2f, 1.6f, 0.1f, nullptr, nullptr, nullptr, nullptr,
      spinStrengthText},
     {"skip_hold", "Hold A to skip", "Cutscenes and dialogues", kStepper, 0.0f, 3.0f, 0.25f, nullptr, nullptr, nullptr, nullptr, skipText},
+    {"immersive_cutscenes", "Immersive cutscenes", "Keep real-time scripted scenes in the diorama", kSwitch, 0, 0, 0, nullptr, dioramaOn},
     {"vr_hands", "Mario gloves", "Show Mario's gloves on your hands", kSwitch},
     {"hand_hud", "Hand HUD", "Small counters above your hands", kSwitch},
 };

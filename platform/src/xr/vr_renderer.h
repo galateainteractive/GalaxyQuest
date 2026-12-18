@@ -47,6 +47,9 @@ void init();
 //   vignette          strength of the vignette while turning, 0..1 (1)
 //   cutaway           1 to see Mario through walls, 0 to turn it off (1)
 //   skip_hold         seconds A is held to skip a cutscene, 0 = never (1)
+//   immersive_cutscenes 1 to keep real-time demos and galaxy arrival cameras
+//                     in the diorama (0, experimental); menus and movies stay
+//                     on the virtual screen
 //   spin_shake_strength  controller speed needed to spin, relative to the
 //                     original 2.5 m/s, 0.2 .. 1.6 (1); lower is gentler
 //   resolution        largest eye size relative to the headset's recommended

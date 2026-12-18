@@ -505,6 +505,7 @@ float sMinScale = 0.7f;       // tabletop default: keep water-heavy worlds smoot
 float sViewMargin = 0.0f;     // extra field of view drawn round each eye's in the diorama, as a share of it (view_margin)
 bool sGiantScreen = false;    // this fork opens gameplay as the tabletop diorama
 bool sStereoScreen = false;   // the giant screen's picture as a stereo pair (stereo_screen)
+std::atomic<bool> sImmersiveCutscenes{false};  // game scene reads this setting on its update thread
 float sStereoDepth = 1.75f;   // how far before the farthest things Mario is drawn, in eye distances (stereo_depth)
 float sStereoFar = 0.95f;     // the farthest things' distance apart on the screen, in eye distances (stereo_far)
 float sStereoSize = 0.8f;     // each picture's size relative to the screen's single one (stereo_resolution)
@@ -1173,6 +1174,7 @@ extern "C" void port_vr_wipe(int kind, float closed, unsigned int rgb) {
 }
 
 extern "C" int port_vr_diorama(void) { return sDioramaShown.load(); }
+extern "C" int port_vr_immersive_cutscenes(void) { return sImmersiveCutscenes.load() ? 1 : 0; }
 
 extern "C" float port_vr_particle_emission_scale(void) {
     if (!sDioramaShown.load()) return 1.0f;
@@ -1389,6 +1391,8 @@ vr::Setting sSettings[] = {
          sSkipHold = x;
          port_skip_set_hold_seconds(x);
      }},
+    {"immersive_cutscenes", 0.0f, 1.0f, 0.0f,
+     [] { return sImmersiveCutscenes.load() ? 1.0f : 0.0f; }, [](float x) { sImmersiveCutscenes.store(x != 0.0f); }},
     {"invert_camera", 0.0f, 1.0f, 0.0f, [] { return sInvertCamera ? 1.0f : 0.0f; },
      [](float x) {
          sInvertCamera = x != 0.0f;

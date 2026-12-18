@@ -735,13 +735,16 @@ void GameScene::draw3D() const {
             }
         }
         // A galaxy's opening shots and Mario's flight into it are camera
-        // work too: shown on the screen, the diorama flew the whole world
-        // around the player.
+        // work too. They normally use the virtual screen, but can be kept
+        // in the diorama by the experimental Immersive Cutscenes setting.
         bool arriving = isNerve(GET_NERVE(GameScene, GameSceneScenarioOpeningCamera)) || isNerve(GET_NERVE(GameScene, GameSceneScenarioStarter));
-        // The MR tabletop keeps short pipe/door/launch transits in 3D. The
-        // original screen fallback looked like an accidental 2D flash and
-        // exposed the separate HUD panel during ordinary exploration.
-        if (!MR::isStageFileSelect() && !MR::isDemoActive() && !domeSelect && !MR::isFirstPersonCamera() && !arriving) {
+        // The MR tabletop keeps short pipe/door/launch transits in 3D. Demo
+        // cameras and the opening/fly-in cameras normally use the screen;
+        // experimentally keep those real-time 3D scenes immersive too. The
+        // file select, dome selector and first-person camera remain flat.
+        bool scriptedCamera = MR::isDemoActive() || arriving;
+        bool keepScriptedCamera = scriptedCamera && port_vr_immersive_cutscenes();
+        if (!MR::isStageFileSelect() && !domeSelect && !MR::isFirstPersonCamera() && (!scriptedCamera || keepScriptedCamera)) {
             flags |= PORT_GX_CAMERA_DIORAMA;
         }
         if (pointerMode <= StarPointerMode_PictureBook || domeSelect) {

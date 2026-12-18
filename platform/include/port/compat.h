@@ -163,12 +163,13 @@ void port_vr_pointer_touched(unsigned long long id);
 // the game skips its 2D version, which would only cover the HUD panel.
 void port_vr_wipe(int kind, float closed, unsigned int rgb);
 int port_vr_diorama(void);
-// Scripted transits: launch and sling stars report themselves from the
-// launch until they let go of Mario, pipes from Mario stepping in until he
-// jumps out.  The game camera follows those with its own framing (a flight
-// across space, or the whole planet a pipe runs through), so while the
-// player is still bound to that object the VR layer shows the game camera
-// on the virtual screen instead of the diorama.
+// Optional experimental mode: keep real-time scripted demos and galaxy
+// arrival cameras in the diorama. Menus and pre-rendered movies stay on the
+// virtual screen.
+int port_vr_immersive_cutscenes(void);
+// Scripted transits: launch and sling stars report themselves from launch
+// until they let go of Mario, pipes from Mario stepping in until he jumps
+// out. The tabletop presentation keeps these short transits immersive.
 void port_vr_transit_begin(const void* host);
 void port_vr_transit_end(const void* host);  // only if `host` began it
 const void* port_vr_transit_host(void);
