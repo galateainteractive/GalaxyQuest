@@ -1223,7 +1223,16 @@ void updateFocus(App& a) {
         a.lastRumble = 0;
     } else {
         int64_t now = port_host_time_ns();
-        if (a.overlayInterrupted && a.droppedFramePath != XR_NULL_PATH) {
+        if (a.overlayInterrupted && a.pausedInGameplay) {
+            // Capture overlays can leave the Quest compositor presenting a
+            // stale image without increasing its dropped-frame counter.  The
+            // player returns to the game's pause menu after any system
+            // overlay during gameplay, so refresh the compositor-facing XR
+            // session at that point instead of relying on the counter.
+            a.captureWatch = false;
+            a.sessionRecreatePending = true;
+            port_log("vr: scheduling OpenXR session refresh after gameplay overlay");
+        } else if (a.overlayInterrupted && a.droppedFramePath != XR_NULL_PATH) {
             a.captureWatch = true;
             a.captureWatchStartNs = now;
             a.captureWatchCheckNs = 0;
@@ -1599,7 +1608,7 @@ void clearSwapchainGl(Swapchain& sc) {
 // Android activity, this discards the runtime's compositor-facing session
 // objects.  The emulated Wii and all of its threads remain alive.
 void recreateXrSession(App& a) {
-    port_log("vr: rebuilding OpenXR session after compositor capture fault");
+    port_log("vr: rebuilding OpenXR session for display recovery");
     port_set_paused(true);
     a.captureWatch = false;
     a.sessionRecreatePending = false;
