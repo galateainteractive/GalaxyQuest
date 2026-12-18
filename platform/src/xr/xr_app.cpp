@@ -951,6 +951,7 @@ XrVector2f getVec2(App& a, XrAction act) {
 }
 
 void updateInput(App& a, XrTime time) {
+    const int remoteHand = vr::leftHandedMotion() ? 0 : 1;
     XrActiveActionSet active{a.actionSet, XR_NULL_PATH};
     XrActionsSyncInfo sync{XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
@@ -1056,10 +1057,9 @@ void updateInput(App& a, XrTime time) {
     }
     if (!a.dpadTurned) pad.buttons |= a.dpad;
 
-    // Spin: B or Y, or flicking the right controller like a Wii Remote,
-    // produces the acceleration spike the game reads as a remote shake (some
-    // objects only answer that one); flicking the left controller shakes the
-    // Nunchuk, which also spins.
+    // B and Y stay on their physical buttons. Flicking the selected Wii Remote
+    // hand produces remote shake; flicking the other hand produces Nunchuk
+    // shake. Some game interactions distinguish between the two.
     static int spinFrames = 0, nunSpinFrames = 0;
     static XrTime lastFlick[2] = {0, 0};
     if (getBool(a, a.bAction) || getBool(a, a.yAction)) {
@@ -1074,7 +1074,7 @@ void updateInput(App& a, XrTime time) {
             const XrVector3f& v = vel.linearVelocity;
             float speed = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
             if (speed > vr::spinShakeSpeed() && time - lastFlick[h] > 300000000) {  // m/s; 0.3 s between spins
-                (h == 1 ? spinFrames : nunSpinFrames) = 6;
+                (h == remoteHand ? spinFrames : nunSpinFrames) = 6;
                 lastFlick[h] = time;
             }
         }
@@ -1092,14 +1092,14 @@ void updateInput(App& a, XrTime time) {
         nunSpinFrames--;
     }
 
-    // Pointer: where the right controller's aim ray meets the HUD panel (in
+    // Pointer: where the selected Wii Remote hand's aim ray meets the HUD panel (in
     // the diorama) or the virtual screen (menus).  While it is on the VR
     // settings panel beside the pause menu, the game gets no pointer, and an
     // A press made there goes to the panel.  Which way is down from the
     // controller tilts the Wii remote where the game steers by tilt.
     XrSpaceLocation loc{XR_TYPE_SPACE_LOCATION};
     xm::Vec3 aimFrom{0, 0, 0}, aimDir{0, 0, 0};
-    bool aimOriented = XR_SUCCEEDED(xrLocateSpace(a.aimSpace[1], a.appSpace, time, &loc)) &&
+    bool aimOriented = XR_SUCCEEDED(xrLocateSpace(a.aimSpace[remoteHand], a.appSpace, time, &loc)) &&
                        (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT);
     bool aimTracked = aimOriented && (loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT);
     xm::Quat aimQ{loc.pose.orientation.x, loc.pose.orientation.y, loc.pose.orientation.z, loc.pose.orientation.w};

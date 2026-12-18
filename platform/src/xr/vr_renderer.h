@@ -49,6 +49,8 @@ void init();
 //   vignette          strength of the vignette while turning, 0..1 (1)
 //   cutaway           1 to see Mario through walls, 0 to turn it off (1)
 //   skip_hold         seconds A is held to skip a cutscene, 0 = never (1)
+//   left_handed_motion 1 to put Wii Remote pointing, tilt and shake on the
+//                     left hand (0); buttons and thumbsticks keep their sides
 //   immersive_cutscenes 1 (default) to keep real-time demos and galaxy arrival
 //                     cameras in the diorama; menus and movies stay on the
 //                     virtual screen
@@ -143,6 +145,9 @@ int refreshRates(float* rates, int max);
 bool highClocks();
 // The right stick's camera turns swapped (invert_camera).
 bool invertCamera();
+// Use the left hand for the Wii Remote's pointing, tilt and shake role while
+// keeping physical buttons and thumbstick assignments unchanged.
+bool leftHandedMotion();
 // Put Mario back at the default tabletop anchor, fully zoomed out.
 void recenterDiorama();
 // In a static diorama, turn the world around Mario so his current up is the

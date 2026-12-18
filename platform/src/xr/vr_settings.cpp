@@ -261,6 +261,7 @@ const Item kDioramaItems[] = {
 };
 const Item kMotionItems[] = {
     {"spatial_audio", "Spatial game audio", "Mario and world sounds follow the headset", kSwitch},
+    {"left_handed_motion", "Left-hand motion", "Use left hand for Wii Remote motion", kSwitch},
     {"follow_smoothing", "Follow smoothing", "How gently the world follows Mario", kStepper, 0.0f, 0.5f, 0.02f, "%.2f s"},
     {"turn_smoothing", "Turn smoothing", "How gently it turns with gravity", kStepper, 0.0f, 1.5f, 0.05f, "%.2f s"},
     {"vignette", "Turn vignette", "Darker edges while the world turns", kStepper, 0.0f, 1.0f, 0.1f, "%.1f"},

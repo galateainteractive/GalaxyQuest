@@ -512,6 +512,7 @@ float sStereoFar = 0.95f;     // the farthest things' distance apart on the scre
 float sStereoSize = 0.8f;     // each picture's size relative to the screen's single one (stereo_resolution)
 float sSkipHold = 1.0f;       // seconds A is held to skip a cutscene (skip_hold)
 bool sInvertCamera = true;    // the right stick's turns swapped (invert_camera)
+bool sLeftHandedMotion = false;  // move the Wii Remote motion role to the left hand
 float sSpinShakeStrength = 1.0f;  // controller speed needed to spin, relative to the original 2.5 m/s
 // The right stick turns the diorama smoothly instead of in steps
 // (smooth_turn), at up to sSmoothTurnSpeed deg/s (smooth_turn_speed); a
@@ -1437,6 +1438,7 @@ vr::Setting sSettings[] = {
          sInvertCamera = x != 0.0f;
          port_input_set_camera_inverted(sInvertCamera);
      }},
+    {"left_handed_motion", 0.0f, 1.0f, 0.0f, FLAG(sLeftHandedMotion)},
     {"spin_shake_strength", 0.2f, 1.6f, 0.0f, NUMBER(sSpinShakeStrength)},
     {"smooth_turn", 0.0f, 1.0f, 0.0f, FLAG(sSmoothTurn)},
     {"smooth_turn_speed", 15.0f, 360.0f, 0.0f, NUMBER(sSmoothTurnSpeed)},
@@ -1570,6 +1572,7 @@ int refreshRates(float* rates, int max) {
     return n;
 }
 bool invertCamera() { return sInvertCamera; }
+bool leftHandedMotion() { return sLeftHandedMotion; }
 void recenterDiorama() {
     port_log("tabletop: RECENTER requested");
     sRecenterDiorama.store(kRecenterManual);

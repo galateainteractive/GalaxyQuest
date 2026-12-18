@@ -39,6 +39,11 @@ tilt. There, the right controller's orientation takes its place:
 Elsewhere, the game sees a Wii Remote held level and still, so aiming the
 laser never counts as a shake.
 
+The Motion settings' **Left-hand motion** option (off by default) swaps the
+Wii Remote motion role to the left controller: pointing, tilt and remote
+shake. The right controller then supplies Nunchuk shake. Buttons, triggers,
+thumbsticks and their game actions stay on their usual controllers.
+
 ## Pointing
 
 - **In gameplay (diorama):** a laser and reticle show where the right
@@ -380,6 +385,7 @@ immersive_cutscenes = 1
 # goes round Mario to the left); 0: the stick moves the camera the way it is
 # pushed, as the Wii's D-pad did
 invert_camera = 1
+left_handed_motion = 0
 # Speed needed to shake either controller to spin, relative to the original
 # 2.5 m/s (0.2 to 1.6; 1 = 100%, the default). Lower needs a gentler shake.
 spin_shake_strength = 1
