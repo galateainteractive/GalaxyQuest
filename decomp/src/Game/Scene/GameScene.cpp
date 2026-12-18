@@ -743,6 +743,9 @@ void GameScene::draw3D() const {
         // experimentally keep those real-time 3D scenes immersive too. The
         // file select, dome selector and first-person camera remain flat.
         bool scriptedCamera = MR::isDemoActive() || arriving;
+        if (scriptedCamera) {
+            flags |= PORT_GX_CAMERA_SCRIPTED;
+        }
         bool keepScriptedCamera = scriptedCamera && port_vr_immersive_cutscenes();
         if (!MR::isStageFileSelect() && !domeSelect && !MR::isFirstPersonCamera() && (!scriptedCamera || keepScriptedCamera)) {
             flags |= PORT_GX_CAMERA_DIORAMA;

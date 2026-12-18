@@ -98,6 +98,7 @@ void port_input_use_tilt(float neutralPitchDeg);
 #define PORT_GX_CAMERA_GROUNDED 16   // the player stands on the ground (not jumping, falling or swimming)
 #define PORT_GX_CAMERA_CENTRE_PLAYER 32  // the diorama centres the player (else the point the camera watches)
 #define PORT_GX_CAMERA_TEXT_UI 64    // a dialogue/text box needs the normal HUD panel
+#define PORT_GX_CAMERA_SCRIPTED 128  // a real-time demo or galaxy arrival sequence
 
 // The headset's view in game world space, for object culling while the VR
 // camera is active: a camera-to-world matrix (3x4 rows; columns are the

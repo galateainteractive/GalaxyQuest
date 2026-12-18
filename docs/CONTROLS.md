@@ -322,9 +322,11 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
 - **Mario gloves** (on by default): places the game's own glove models over
   the tracked controller or hand poses at a fixed physical size.
 - **Hand HUD** (on by default): shows compact life, star-bit and contextual
-  counters above the hands during gameplay. If either hand is no longer
-  tracked, or dialogue, a pointer interface or a menu opens, the full HUD
-  panel returns automatically.
+  counters above both hands during gameplay. During real-time story scenes in
+  the diorama, it puts the whole HUD card on the left hand. Conversations,
+  pointer interfaces and menus keep the full HUD panel in front of the player;
+  pre-rendered movies remain on the virtual screen. In ordinary gameplay, if
+  either hand is no longer tracked, the full HUD panel returns automatically.
 
 **Level**
 

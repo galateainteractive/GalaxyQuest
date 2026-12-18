@@ -836,17 +836,38 @@ void drawQuad(GLuint texture, const xm::Mat4& mvp, bool opaque, float alpha) {
 
 void drawPanel(const gpu::EfbTarget& tex, const xm::Mat4& mvp, bool opaque) { drawQuad(tex.color, mvp, opaque, 1.0f); }
 
+bool handHudBaseAvailable() {
+    if (!sHandHud.load() || !sVrMode || vr::settingsShown() || sPausePoseActive) return false;
+    if (gpu::renderer().camera().flags & PORT_GX_CAMERA_POINTER_UI) return false;
+    return true;
+}
+
+bool handHudNarrative() {
+    if (!handHudBaseAvailable()) return false;
+    const uint32_t flags = gpu::renderer().camera().flags;
+    // Keep actual conversations on the stable panel in front of the player.
+    if (!(flags & PORT_GX_CAMERA_SCRIPTED) || (flags & PORT_GX_CAMERA_TEXT_UI)) return false;
+    std::lock_guard<std::mutex> lock(sHandPoseLock);
+    return sHandPose[0].valid;
+}
+
 bool handHudGameplay() {
-    const uint32_t ui = PORT_GX_CAMERA_POINTER_UI | PORT_GX_CAMERA_TEXT_UI;
-    if (!sHandHud.load() || !sVrMode || vr::settingsShown() || sPausePoseActive || (gpu::renderer().camera().flags & ui)) return false;
+    if (!handHudBaseAvailable()) return false;
+    const uint32_t flags = gpu::renderer().camera().flags;
+    if (flags & (PORT_GX_CAMERA_TEXT_UI | PORT_GX_CAMERA_SCRIPTED)) return false;
     std::lock_guard<std::mutex> lock(sHandPoseLock);
     // Do not make half the counters disappear if one controller goes to
     // sleep: the normal HUD returns until both hands are tracked again.
     return sHandPose[0].valid && sHandPose[1].valid;
 }
 
+bool handHudOnHands() {
+    return handHudGameplay() || handHudNarrative();
+}
+
 void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
-    if (!handHudGameplay() || !sHud.color) return;
+    if (!handHudOnHands() || !sHud.color) return;
+    bool narrative = handHudNarrative();
     HandPose hands[2];
     {
         std::lock_guard<std::mutex> lock(sHandPoseLock);
@@ -860,6 +881,7 @@ void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
     // on the left-hand card instead of being cut between both hands.
     constexpr float split = 0.56f;
     for (int h = 0; h < 2; h++) {
+        if (narrative && h != 0) continue;
         if (!hands[h].valid) continue;
         xm::Vec3 handRight = xm::rotate(hands[h].orientation, {1, 0, 0});
         xm::Vec3 center = hands[h].position + handRight * (h == 0 ? -0.025f : 0.025f);
@@ -880,6 +902,12 @@ void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
             basis.at(2, c) = axes[c].z;
         }
         xm::Quat orientation = xm::quatFromMatrix(basis);
+        if (narrative) {
+            // On a scripted 3D story scene, keep the whole card together on
+            // the left palm. Conversations still use the steady world panel.
+            drawQuad(sHud.color, viewProj * panelModel(center + xm::Vec3{0, 0.10f, 0}, width, aspect, orientation), false, 1.0f);
+            continue;
+        }
         float u0 = h == 0 ? 0.0f : split;
         float u1 = h == 0 ? split : 1.0f;
         // Keep only the four corners: counters at the top and the star-bit /
@@ -2712,7 +2740,7 @@ Extent renderEye(int eye, const FrameInfo& frame, GLuint fbo, int width, int hei
         glUniform4f(blit.wipeColor, lin((wipeRgb >> 16) & 255), lin((wipeRgb >> 8) & 255), lin(wipeRgb & 255), (float)used.width / (float)used.height);
         glBindVertexArray(sVao);
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        if (!sUiLayers && !handHudGameplay()) {
+        if (!sUiLayers && !handHudOnHands()) {
             drawPanel(sHud, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), false);
         }
         drawHandHud(frame, viewProj);
@@ -2835,7 +2863,7 @@ void renderMotion(int eye, const FrameInfo& frame, GLuint motionTex, GLuint dept
         glStencilMask(0xFF);
         // The HUD panel, where it covers the view, stays in the room (unless
         // it is a compositor layer of its own).
-        if (!sUiLayers && !handHudGameplay()) {
+        if (!sUiLayers && !handHudOnHands()) {
             motionQuad(sHud.color, viewProj * panelModel(hudCenter(), kHudWidth, (float)sHud.width / sHud.height, hudOrientation()), 0.3f, still,
                        0.5f);
         }
@@ -3031,7 +3059,7 @@ UiLayer uiLayer(int which) {
     if (which == kHudLayer) {
         // Only while it holds something: a layer costs the compositor its
         // area on every refresh, drawn or not.
-        l.visible = sUiLayers && sVrMode && !handHudGameplay() && sHudDraws > 0 && overlayBrightness() > 0.001f;
+        l.visible = sUiLayers && sVrMode && !handHudOnHands() && sHudDraws > 0 && overlayBrightness() > 0.001f;
         l.changed = sHudFresh;
         l.position = hudCenter();
         l.orientation = hudOrientation();
