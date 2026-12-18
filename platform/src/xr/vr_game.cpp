@@ -851,6 +851,9 @@ void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
     xm::Vec3 head = (frame.eyes[0].position + frame.eyes[1].position) * 0.5f;
     constexpr float width = 0.17f;
     constexpr float aspect = 800.0f / 405.0f;
+    // Bias the split right so counters around the HUD's middle stay together
+    // on the left-hand card instead of being cut between both hands.
+    constexpr float split = 0.56f;
     for (int h = 0; h < 2; h++) {
         if (!hands[h].valid) continue;
         xm::Vec3 handRight = xm::rotate(hands[h].orientation, {1, 0, 0});
@@ -872,11 +875,11 @@ void drawHandHud(const vr::FrameInfo& frame, const xm::Mat4& viewProj) {
             basis.at(2, c) = axes[c].z;
         }
         xm::Quat orientation = xm::quatFromMatrix(basis);
-        float u0 = h == 0 ? 0.0f : 0.5f;
-        float u1 = h == 0 ? 0.5f : 1.0f;
+        float u0 = h == 0 ? 0.0f : split;
+        float u1 = h == 0 ? split : 1.0f;
         // Keep only the four corners: counters at the top and the star-bit /
-        // contextual indicators at the bottom. The centre, where character
-        // dialogue is drawn, is never copied to the hands.
+        // contextual indicators at the bottom. The middle band with character
+        // dialogue remains on the full HUD panel.
         drawQuadUv(sHud.color, viewProj * panelModel(center + xm::Vec3{0, 0.145f, 0}, width, aspect, orientation), false, 1.0f, u0, 0.55f, u1,
                    1.0f);
         drawQuadUv(sHud.color, viewProj * panelModel(center + xm::Vec3{0, 0.050f, 0}, width, aspect, orientation), false, 1.0f, u0, 0.0f, u1,
