@@ -47,9 +47,9 @@ void init();
 //   vignette          strength of the vignette while turning, 0..1 (1)
 //   cutaway           1 to see Mario through walls, 0 to turn it off (1)
 //   skip_hold         seconds A is held to skip a cutscene, 0 = never (1)
-//   immersive_cutscenes 1 to keep real-time demos and galaxy arrival cameras
-//                     in the diorama (0, experimental); menus and movies stay
-//                     on the virtual screen
+//   immersive_cutscenes 1 (default) to keep real-time demos and galaxy arrival
+//                     cameras in the diorama; menus and movies stay on the
+//                     virtual screen
 //   spin_shake_strength  controller speed needed to spin, relative to the
 //                     original 2.5 m/s, 0.2 .. 1.6 (1); lower is gentler
 //   resolution        largest eye size relative to the headset's recommended
@@ -78,10 +78,9 @@ void init();
 //                     screen and in the diorama, degrees, -45 .. 90 (0):
 //                     the whole scene is lifted round the head, to play
 //                     looking straight ahead instead of down, or lying back
-//   stereo_screen     1 to show the giant screen's picture in stereoscopic
-//                     3D, a picture for each eye from the game's camera
-//                     moved a little to either side (0, the default: the
-//                     same picture for both eyes)
+//   stereo_screen     1 (default) to show 3D-rendered game frames on the
+//                     virtual screen stereoscopically, from a camera for
+//                     each eye; pre-rendered 2D movies are not converted
 //   stereo_depth      how deep that 3D is, 0.25 .. 3 (1.75; "3D depth" on
 //                     the settings panel): how far before the farthest
 //                     things Mario is drawn, in distances between your eyes.

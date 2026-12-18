@@ -23,8 +23,8 @@ Technical notes for people working on the port. For playing, see the
   short blink. Ordinary jumps do not move the world; it follows once Mario is
   0.7 m above where he left the ground.
 - A galaxy's opening shots, Mario's flight into it and real-time scripted
-  demos normally play on the virtual screen. The experimental
-  `immersive_cutscenes` setting asks the game to mark those 3D cameras for
+  demos play in the diorama by default. The `immersive_cutscenes` setting
+  asks the game to mark those 3D cameras for
   the diorama, while file selection, dome menus, first-person views and
   pre-rendered movies retain their screen presentation. This uses the same
   existing rig, so Static Diorama keeps its latched pose and the moving
@@ -39,13 +39,14 @@ Technical notes for people working on the port. For playing, see the
   are 16:9 (2048x1152 and 1600x900). The screen's layer is mipmapped and
   asks the compositor for supersampling, since a distant screen shows
   fewer display pixels than it has texels.
-- Stereoscopic 3D on the giant screen (`stereo_screen`, a switch on the
-  settings panel): frames with a 3D camera are replayed twice into two
-  screen targets, one for each eye, and go out as two quad layers with
+- Stereoscopic 3D on the virtual screen (`stereo_screen`, on by default and
+  switchable in the settings panel): frames with a 3D camera are replayed
+  twice into two screen targets, one for each eye, and go out as two quad layers with
   `XR_EYE_VISIBILITY_LEFT` and `_RIGHT` (both are published together once
   the right one is drawn, so the eyes never show different game frames).
   The Quest's compositor shows the two as one stereo quad with a swapchain
-  for each eye. The two targets are `stereo_resolution` (0.8) times the
+  for each eye. This does not synthesize depth for pre-rendered 2D movies.
+  The two targets are `stereo_resolution` (0.8) times the
   single picture's size, 1638x922, drawn into the lower left part of the
   2048x1152 layer images and shown through the layers' image rectangles, so
   the compositor does the only scaling. Measured in the headset (Good Egg,

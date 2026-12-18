@@ -504,8 +504,8 @@ float sSharpness = 0.5f;      // its strength, 0..1
 float sMinScale = 0.7f;       // tabletop default: keep water-heavy worlds smooth
 float sViewMargin = 0.0f;     // extra field of view drawn round each eye's in the diorama, as a share of it (view_margin)
 bool sGiantScreen = false;    // this fork opens gameplay as the tabletop diorama
-bool sStereoScreen = false;   // the giant screen's picture as a stereo pair (stereo_screen)
-std::atomic<bool> sImmersiveCutscenes{false};  // game scene reads this setting on its update thread
+bool sStereoScreen = true;    // stereo rendering for 3D game frames on the virtual screen
+std::atomic<bool> sImmersiveCutscenes{true};  // game scene reads this setting on its update thread
 float sStereoDepth = 1.75f;   // how far before the farthest things Mario is drawn, in eye distances (stereo_depth)
 float sStereoFar = 0.95f;     // the farthest things' distance apart on the screen, in eye distances (stereo_far)
 float sStereoSize = 0.8f;     // each picture's size relative to the screen's single one (stereo_resolution)

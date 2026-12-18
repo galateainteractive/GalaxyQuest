@@ -148,15 +148,15 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   flights, galaxy intros, cutscenes and menus.
   The headset draws the room on every refresh, which takes some of the
   GPU's time.
-- **Stereoscopic 3D** (off by default) shows the screen's picture in
-  3D: the game is drawn once for each eye, from its own camera moved a
+- **Stereoscopic 3D** (on by default) shows real-time 3D game scenes on the
+  screen in 3D: the game is drawn once for each eye, from its own camera moved a
   little to either side. The sky and distant scenery lie far behind the
   screen, Mario stands a little in front of it and the ground before him
   comes out towards you. The HUD, the text and the menus float in front of
   the scene; the pointer's star cursor lies on whatever it points at in the
-  scene (and with the menus while you point at those). With the giant
-  screen off, it applies to the screen the diorama gives way to: a launch
-  star's flight or a cutscene then plays in 3D instead of flat.
+  scene (and with the menus while you point at those). It applies to the
+  giant screen and any sequence presented on the virtual screen. It does not
+  convert pre-rendered 2D movies into 3D.
 - **3D depth** (1.75 by default, 0.25 to 3) is how deep that 3D is. Around
   0.5 the whole scene stays behind the screen, like a window, and the
   effect is slight: a screen 4.5 m away leaves little room for depth behind
@@ -301,7 +301,7 @@ has no effect as things are (the 3D depth while the 3D is off) is dimmed.
   immediately to both controllers; B and Y still spin as usual.
 - **Hold A to skip**: how long to hold A to skip a cutscene or a dialogue,
   1 s by default; at 0 ("Off") nothing is skipped.
-- **Immersive cutscenes** (experimental, off by default): keeps real-time
+- **Immersive cutscenes** (on by default): keeps real-time
   scripted scenes and the galaxy opening/fly-in in the diorama instead of
   switching to the virtual screen. It works with both Static Diorama on and
   off. The file select, observatory dome selector, first-person camera and
@@ -358,9 +358,9 @@ vignette = 1
 cutaway = 1
 # Seconds to hold A to skip a cutscene (0 = never skip)
 skip_hold = 1
-# Experimental: keep real-time scripted scenes and galaxy arrival cameras
-# in the diorama; menus and pre-rendered movies remain on the virtual screen.
-immersive_cutscenes = 0
+# Keep real-time scripted scenes and galaxy arrival cameras in the diorama;
+# menus and pre-rendered movies remain on the virtual screen (default: on).
+immersive_cutscenes = 1
 # 1: pushing the right stick right turns the view to the right (the camera
 # goes round Mario to the left); 0: the stick moves the camera the way it is
 # pushed, as the Wii's D-pad did
@@ -445,8 +445,9 @@ passthrough_tint_strength = 0.78
 # pressure (the default), and 2 holds it at 50%. Gameplay objects and the HUD
 # are never removed.
 particle_quality = 1
-# The screen in stereoscopic 3D (1; 0, the default, shows both eyes the
-# same picture): the giant screen, or the diorama's flights and cutscenes.
+# Real-time 3D scenes on the virtual screen in stereoscopic 3D (default: on;
+# pre-rendered 2D movies are not converted): the giant screen, or the
+# diorama's flights and cutscenes.
 # stereo_depth is how deep it looks (0.25 to 3, "3D depth" on the VR
 # settings panel): how far in front of the farthest things Mario is drawn,
 # in distances between your eyes; about 0.5 keeps everything behind the
@@ -456,7 +457,7 @@ particle_quality = 1
 # stereo_resolution is the size of each of the two pictures relative to the
 # single one (0.5 to 1): 1 is sharpest but takes the GPU a quarter longer
 # than 0.8, and frames come late in busy scenes.
-stereo_screen = 0
+stereo_screen = 1
 stereo_depth = 1.75
 stereo_far = 0.95
 stereo_resolution = 0.8

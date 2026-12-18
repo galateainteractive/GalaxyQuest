@@ -101,7 +101,7 @@ void hintPassthrough(char* out, size_t size) {
 }
 // Off the giant screen, the screen is the one the diorama gives way to.
 void hintStereo(char* out, size_t size) {
-    snprintf(out, size, "%s", giantOn() ? "A picture for each eye" : "On the screen of flights and cutscenes");
+    snprintf(out, size, "%s", giantOn() ? "One game view per eye" : "For scenes on the virtual screen");
 }
 void hintDiorama(char* out, size_t size) { snprintf(out, size, "%s", giantOn() ? "Used while the giant screen is off" : "How far away Mario stands"); }
 void hintScreenTilt(char* out, size_t size) { hintScreenOnly(out, size, "Lift it all to look up or lie back"); }
